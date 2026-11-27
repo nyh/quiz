@@ -177,3 +177,7 @@ pre.error { white-space: pre-wrap; background: var(--wrong-bg); padding: 1rem; b
 /* Pictures and tables from the material: a click opens them full size. */
 .learn a.figure { display: block; margin: 1rem 0; text-align: center; }
 .learn a.figure img { max-width: 100%; height: auto; border-radius: .3rem; }
+/* Several pictures in one paragraph (such as portraits) sit side by side. */
+.learn p > a.figure:not(:only-child) {
+  display: inline-block; vertical-align: top; width: 30%; margin: .5rem 1%;
+}
