@@ -179,8 +179,9 @@ pre.error { white-space: pre-wrap; background: var(--wrong-bg); padding: 1rem; b
 /* A picture beside the text ({: .right} or {: .left} in the Markdown), as
    the book places its photos; the text flows around it. */
 .learn a.figure.right, .learn a.figure.left { width: 34%; max-width: 15rem; margin: .3rem 0 .6rem; }
-.learn a.figure.right { float: right; margin-inline-start: 1rem; }
-.learn a.figure.left { float: left; margin-inline-end: 1rem; }
+/* Physical margins: the gap goes on the side facing the text. */
+.learn a.figure.right { float: right; margin-left: 1rem; }
+.learn a.figure.left { float: left; margin-right: 1rem; }
 .learn h3, .learn .footnote, .learn::after { clear: both; }
 .learn::after { content: ""; display: block; }
 
@@ -188,3 +189,5 @@ pre.error { white-space: pre-wrap; background: var(--wrong-bg); padding: 1rem; b
 .leaf.level a { font-weight: 600; }
 .count { font-size: .9rem; color: var(--muted); white-space: nowrap; }
 h1 .num { color: var(--muted); font-weight: normal; }
+/* Small print below the text, such as a picture's credit. */
+.learn .note { clear: both; font-size: .85rem; color: var(--muted); }
