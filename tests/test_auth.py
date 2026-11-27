@@ -31,7 +31,7 @@ def sign_in(monkeypatch, client, email):
 
 def test_everything_needs_sign_in(site):
     c = site.test_client()
-    for path in ('/quiz/', '/quiz/s/numbers/adding', '/quiz/a/1'):
+    for path in ('/quiz/', '/quiz/s/numbers/adding', '/quiz/a/1', '/quiz/media/x.png'):
         r = c.get(path)
         assert r.status_code == 302
         assert r.headers['Location'].startswith('/quiz/login?next=/quiz/')

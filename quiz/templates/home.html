@@ -2,7 +2,7 @@
 {% from "_macros.html" import tree with context %}
 {% block body %}
 <h1>{{ course.title }}</h1>
-{% if course.root.intro_html %}<div class="intro" dir="auto">{{ course.root.intro_html|safe }}</div>{% endif %}
+{% if course.root.intro_html %}<div class="intro" dir="auto">{{ course.root.intro_html|media }}</div>{% endif %}
 {% if course.root.children %}
 {{ tree(course.root, "", last) }}
 {% else %}

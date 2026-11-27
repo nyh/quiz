@@ -38,7 +38,7 @@
   {% else %}
   <li class="level">
     <p class="level-title"><span class="num">{{ num }}</span> {{ c.title }}</p>
-    {% if c.intro_html %}<div class="intro" dir="auto">{{ c.intro_html|safe }}</div>{% endif %}
+    {% if c.intro_html %}<div class="intro" dir="auto">{{ c.intro_html|media }}</div>{% endif %}
     {{ tree(c, num ~ ".", last) }}
   </li>
   {% endif %}

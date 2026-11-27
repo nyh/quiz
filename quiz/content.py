@@ -39,6 +39,10 @@ Write a formula in backticks, `10 - 3`, in a question, an answer or an
 explanation, and in the learning material too: on a right-to-left page it then
 reads left to right, instead of being shown as 3 - 10.
 
+Images go in a directory whose name starts with an underscore, such as
+``_media/``, which is otherwise ignored; Markdown refers to them relative to
+its own file: ``![](_media/rifle.png)``.
+
 The choices are shown in a random order. A question is identified by its text,
 so fixing a typo in a question starts its history afresh, and that is all.
 """
@@ -200,12 +204,36 @@ def _text(path: Path, raw: dict, key: str, *, required: bool = True) -> str:
 _RANGE = re.compile(r"(?<![\w#:])\d+(?:-\d+)+(?![\w\"])")
 
 
-def _markdown(path: Path) -> str:
+_IMG = re.compile(r'<img\b[^>]*\bsrc="([^"]*)"[^>]*>')
+MEDIA = "media:"
+
+
+def _images(html: str, path: Path, root: Path) -> str:
+    """An image's src is relative to its Markdown file; make it "media:" and
+    relative to the content directory, for the web layer to turn into a URL,
+    and let a click open it full size (on a phone, to zoom in)."""
+    def one(m):
+        src = m.group(1)
+        if ":" in src or src.startswith("/"):
+            return m.group()                # a URL elsewhere: leave it
+        rel = (path.parent / src).resolve()
+        try:
+            rel = rel.relative_to(root.resolve())
+        except ValueError:
+            raise ContentError(f"{path}: image {src} is outside the content directory")
+        url = MEDIA + rel.as_posix()
+        tag = m.group().replace(f'src="{src}"', f'src="{url}"')
+        return f'<a class="figure" href="{url}" target="_blank">{tag}</a>'
+    return _IMG.sub(one, html)
+
+
+def _markdown(path: Path, root: Path) -> str:
     if not path.is_file():
         return ""
     # The content is ours, so HTML in it is allowed.
     html = markdown.markdown(path.read_text(encoding="utf-8"),
                              extensions=["extra", "sane_lists"])
+    html = _images(html, path, root)
     return _RANGE.sub(lambda m: f'<span class="nowrap">{m.group()}</span>', html)
 
 
@@ -229,7 +257,7 @@ def _question(path: Path, n: int, raw) -> Question:
     return Question(question_id(text), text, answer, wrong, explain)
 
 
-def _section(parent: tuple[str, ...], path: Path) -> Section:
+def _section(parent: tuple[str, ...], path: Path, root: Path) -> Section:
     raw = _toml(path, {"title", "questions"})
     title = _text(path, raw, "title")
     qs = raw.get("questions", [])
@@ -242,10 +270,10 @@ def _section(parent: tuple[str, ...], path: Path) -> Section:
             raise ContentError(f"{path}: questions {seen[q.id]} and {i} are the same")
         seen[q.id] = i
     return Section((*parent, _ident(path)), title,
-                   _markdown(path.with_suffix(".md")), questions)
+                   _markdown(path.with_suffix(".md"), root), questions)
 
 
-def _level(path: Path, ids: tuple[str, ...]) -> Level:
+def _level(path: Path, ids: tuple[str, ...], root: Path) -> Level:
     raw = _toml(path / "index.toml", {"title"})
     title = _text(path / "index.toml", raw, "title")
     children: list[Level | Section] = []
@@ -253,9 +281,9 @@ def _level(path: Path, ids: tuple[str, ...]) -> Level:
         if p.name.startswith((".", "_")) or p.name in ("index.toml", "index.md"):
             continue
         if p.is_dir():
-            children.append(_level(p, (*ids, _ident(p))))
+            children.append(_level(p, (*ids, _ident(p)), root))
         elif p.suffix == ".toml":
-            children.append(_section(ids, p))
+            children.append(_section(ids, p, root))
         elif p.suffix == ".md":
             if not p.with_suffix(".toml").is_file():
                 raise ContentError(f"{p}: no {p.with_suffix('.toml').name} beside it, "
@@ -266,13 +294,13 @@ def _level(path: Path, ids: tuple[str, ...]) -> Level:
     dup = {n for n in names if names.count(n) > 1}
     if dup:
         raise ContentError(f"{path}: two entries named {', '.join(sorted(dup))}")
-    return Level(ids, title, _markdown(path / "index.md"), tuple(children))
+    return Level(ids, title, _markdown(path / "index.md", root), tuple(children))
 
 
 def load(root: Path) -> Course:
     if not root.is_dir():
         raise ContentError(f"{root}: content_dir is not a directory")
-    return Course(_level(root, ()))
+    return Course(_level(root, (), root))
 
 
 class Loader:

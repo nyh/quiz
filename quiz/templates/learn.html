@@ -5,7 +5,7 @@
 {{ crumbs(trail, section) }}
 <h1>{{ section.title }}</h1>
 <article class="learn" dir="auto">
-{{ section.learn_html|safe }}
+{{ section.learn_html|media }}
 </article>
 <div class="actions">{{ quiz_buttons(section, current) }}</div>
 {% endblock %}

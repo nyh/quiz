@@ -34,8 +34,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from flask import (
-    Flask, Response, abort, g, redirect, render_template, request, session,
-    url_for,
+    Flask, Response, abort, g, redirect, render_template, request,
+    send_from_directory, session, url_for,
 )
 from markupsafe import Markup, escape
 
@@ -45,6 +45,9 @@ from .config import Config
 log = logging.getLogger("quiz")
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+# What /media/ serves from the content directory: pictures, nothing else.
+MEDIA_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 
 _TICKS = re.compile(r"`([^`]+)`")
 
@@ -164,6 +167,11 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
 
     app.add_template_filter(inline)
 
+    @app.template_filter("media")
+    def _media(html: str) -> Markup:
+        """Turn the content's "media:" references into URLs of /media/."""
+        return Markup(html.replace(f'"{content.MEDIA}', f'"{url_for("home")}media/'))
+
     @app.template_filter("localtime")
     def _localtime(iso: str | None, fmt: str = "%d/%m/%Y %H:%M") -> str:
         if not iso:
@@ -252,6 +260,14 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
         aid = db.start(conn(), student(), s.key, order)
         log.info("%s started quiz %d on %s", student(), aid, s.key)
         return redirect(url_for("attempt", aid=aid))
+
+    @app.get("/media/<path:path>")
+    @students_only
+    def media(path: str):
+        if Path(path).suffix.lower() not in MEDIA_TYPES:
+            abort(404)
+        # send_from_directory refuses paths that leave the directory.
+        return send_from_directory(cfg.content_dir, path, max_age=86400)
 
     # ---------------------------------------------------------- a quiz
 

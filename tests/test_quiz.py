@@ -153,3 +153,19 @@ def test_formulas_in_backticks_read_left_to_right():
     assert inline('כמה זה `10 - 3`?') == 'כמה זה <bdi dir="ltr">10 - 3</bdi>?'
     assert inline('`<b>` & <i>') == '<bdi dir="ltr">&lt;b&gt;</bdi> &amp; &lt;i&gt;'
     assert inline('no ` pair') == 'no ` pair'
+
+
+def test_media_from_the_content_directory(client, cfg):
+    d = cfg.content_dir / '01-numbers' / '_media'
+    d.mkdir()
+    (d / 'x.png').write_bytes(b'\x89PNG fake')
+    (cfg.content_dir / '01-numbers' / '01-adding.md').write_text(
+        '![](_media/x.png)\n', encoding='utf-8')
+    html = client.get('/learn/numbers/adding').get_data(as_text=True)
+    assert 'src="/media/01-numbers/_media/x.png"' in html
+    r = client.get('/media/01-numbers/_media/x.png')
+    assert r.status_code == 200 and r.data == b'\x89PNG fake'
+    # Only pictures, and only from inside the content directory.
+    assert client.get('/media/01-numbers/01-adding.toml').status_code == 404
+    assert client.get('/media/../config.png').status_code == 404
+    assert client.get('/media/01-numbers/_media/none.png').status_code == 404
