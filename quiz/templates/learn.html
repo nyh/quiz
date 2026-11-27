@@ -7,5 +7,9 @@
 <article class="learn" dir="auto">
 {{ section.learn_html|media }}
 </article>
-<div class="actions">{{ quiz_buttons(section, current) }}</div>
+<div class="actions">{{ quiz_buttons(section, current) }}
+  {% if section.questions %}
+  <a class="button secondary" href="{{ url_for('questions', key=section.key) }}">כל השאלות והתשובות</a>
+  {% endif %}
+</div>
 {% endblock %}

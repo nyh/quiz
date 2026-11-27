@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import quiz_buttons, crumbs with context %}
+{% block title %}{{ section.title }}: שאלות ותשובות{% endblock %}
+{% block body %}
+{{ crumbs(trail, section) }}
+<h1>שאלות ותשובות</h1>
+<p class="lead">{{ section.questions|length }} שאלות. התשובה הנכונה מסומנת.</p>
+<ol class="all-questions">
+{% for q, choices in items %}
+  <li>
+    <p class="q"><bdi>{{ q.text|inline }}</bdi></p>
+    <ul class="choices">
+      {% for c in choices %}
+      <li class="choice{% if c == q.answer %} right{% endif %}"><bdi>{{ c|inline }}</bdi>{% if c == q.answer %} <span class="mark">✓</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if q.explain %}<p class="explain"><bdi>{{ q.explain|inline }}</bdi></p>{% endif %}
+  </li>
+{% endfor %}
+</ol>
+<div class="actions">
+  <a class="button secondary" href="{{ url_for('section', key=section.key) }}">חזרה לסעיף</a>
+</div>
+{% endblock %}

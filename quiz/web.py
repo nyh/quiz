@@ -7,6 +7,7 @@
 | ``/s/<path>``      | a section: learn, or take the quiz; past scores        |
 | ``/learn/<path>``  | the section's learning material                        |
 | ``/start/<path>``  | POST: a new quiz on the section, from the beginning    |
+| ``/questions/<path>`` | all the section's questions, with their answers     |
 | ``/a/<n>``         | quiz number n: the current question, or the score      |
 | ``/a/<n>/<pos>``   | after answering question pos: right or wrong           |
 
@@ -282,6 +283,17 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
         return render_template(
             "learn.html", trail=course().trail(s), section=s,
             current=db.open_attempt(conn(), student(), s.key))
+
+    @app.get("/questions/<path:key>")
+    @students_only
+    def questions(key: str):
+        s = find_section(key)
+        if not s.questions:
+            return redirect(url_for("section", key=key))
+        # The choices in a fixed order, the same each time, but not with the
+        # right one always first.
+        return render_template("questions.html", section=s, trail=course().trail(s),
+                               items=[(q, q.choices("list")) for q in s.questions])
 
     @app.post("/start/<path:key>")
     @students_only

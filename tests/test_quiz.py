@@ -238,3 +238,17 @@ def test_level_total_includes_sections_never_quizzed(client, cfg):
     right = next(i for i, c in enumerate(re.findall(r'<bdi>(.*?)</bdi></button>', page)) if c == 'a')
     client.post(f'/a/{aid}', data={'csrf': tok, 'pos': 0, 'choice': right})
     assert '1/2 · 50%' in client.get('/').get_data(as_text=True)
+
+
+def test_all_questions_with_answers(client):
+    html = client.get('/s/numbers/adding').get_data(as_text=True)
+    assert 'href="/questions/numbers/adding"' in html
+    html = client.get('/questions/numbers/adding').get_data(as_text=True)
+    for q, a in RIGHT.items():
+        assert q in html
+        assert f'<li class="choice right"><bdi>{a}</bdi>' in html
+    assert html.count('class="choice right"') == 3
+    assert 'שתיים ועוד שתיים' in html                       # the explanation
+    # A section without questions has no such page.
+    assert client.get('/questions/world/empty').status_code == 302
+    assert client.get('/questions/numbers/nothing').status_code == 404
