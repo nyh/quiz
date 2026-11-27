@@ -168,11 +168,12 @@ def finished(conn: sqlite3.Connection, student: str, section: str,
     return [_attempt(r) for r in rows]
 
 
-def last_finished(conn: sqlite3.Connection, student: str) -> dict[str, Attempt]:
-    """The student's latest finished attempt in each section."""
+def latest(conn: sqlite3.Connection, student: str) -> dict[str, Attempt]:
+    """The student's latest quiz in each section, finished or not (one given
+    up for a new one does not count)."""
     rows = conn.execute(
         _SELECT + " WHERE a.id IN (SELECT MAX(id) FROM attempts WHERE student = ?"
-        " AND finished_at IS NOT NULL GROUP BY section)", (student,)).fetchall()
+        " AND abandoned_at IS NULL GROUP BY section)", (student,)).fetchall()
     return {r["section"]: _attempt(r) for r in rows}
 
 

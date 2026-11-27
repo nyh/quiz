@@ -191,3 +191,6 @@ pre.error { white-space: pre-wrap; background: var(--wrong-bg); padding: 1rem; b
 h1 .num { color: var(--muted); font-weight: normal; }
 /* Small print below the text, such as a picture's credit. */
 .learn .note { clear: both; font-size: .85rem; color: var(--muted); }
+.leaf .meta { display: flex; gap: .6rem; align-items: baseline; white-space: nowrap; }
+/* A quiz not finished yet: the same score, lighter. */
+.score.partial { background: none; box-shadow: inset 0 0 0 1px var(--line); }

@@ -225,9 +225,30 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
 
     def level_page(level: content.Level):
         c = course()
-        return render_template("level.html", course=c, level=level,
-                               trail=c.trail(level) if level.path else [],
-                               last=db.last_finished(conn(), student()))
+        latest = db.latest(conn(), student())
+
+        def score(sections):
+            """(right, total, started, finished) over the latest quizzes:
+            right answers so far in each, out of all questions, including
+            sections never quizzed."""
+            right = total = 0
+            started, finished = False, True
+            for s in sections:
+                a = latest.get(s.key)
+                if a:
+                    right += a.right
+                    total += a.total
+                    started = True
+                    finished = finished and a.finished_at is not None
+                else:
+                    total += len(s.questions)
+                    finished = finished and not s.questions
+            return right, total, started, finished
+
+        scores = {ch.key: score(c.sections_in(ch) if isinstance(ch, content.Level) else [ch])
+                  for ch in level.children}
+        return render_template("level.html", course=c, level=level, scores=scores,
+                               trail=c.trail(level) if level.path else [])
 
     @app.get("/")
     @students_only

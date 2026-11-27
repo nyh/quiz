@@ -199,3 +199,42 @@ def test_a_quiz_can_be_left(client):
     answer(client, aid, right=True)
     html = client.get(f'/a/{aid}/0').get_data(as_text=True)
     assert 'href="/s/numbers/adding">' in html and 'יציאה מהמבחן' in html
+
+
+def test_scores_of_latest_quizzes(client):
+    # Nothing tried yet: the number of questions.
+    assert '3 שאלות' in client.get('/c/numbers').get_data(as_text=True)
+    assert 'שאלה אחת' in client.get('/c/world/capitals').get_data(as_text=True)
+    # In the middle of a quiz: the right answers so far, out of all.
+    aid = start(client)
+    answer(client, aid, right=True)
+    html = client.get('/c/numbers').get_data(as_text=True)
+    assert 'class="score partial"' in html and '1/3 · 33%' in html
+    # The levels above add up their sections, quizzed or not.
+    html = client.get('/').get_data(as_text=True)
+    assert '1/3 · 33%' in html                  # numbers: one section
+    assert '1 סעיף' in html
+    answer(client, aid, right=False)
+    answer(client, aid, right=True)
+    html = client.get('/c/numbers').get_data(as_text=True)
+    assert '2/3 · 67%' in html and 'partial' not in html
+    # Starting again from scratch: the new quiz counts, from zero.
+    start(client)
+    assert '0/3 · 0%' in client.get('/c/numbers').get_data(as_text=True)
+
+
+def test_level_total_includes_sections_never_quizzed(client, cfg):
+    # A course where one level has two quizzed sections.
+    p = cfg.content_dir / '02-world' / '02-empty.toml'
+    p.write_text('title = "ריק"\n[[questions]]\nquestion = "q?"\nanswer = "a"\nwrong = ["b"]\n',
+                 encoding='utf-8')
+    import os
+    os.utime(p, ns=(1, 1))
+    html = client.get('/').get_data(as_text=True)
+    assert '2 שאלות' in html                    # world: 1 + 1, none tried
+    tok = csrf(client, '/s/world/empty')
+    aid = int(client.post('/start/world/empty', data={'csrf': tok}).headers['Location'].rsplit('/', 1)[1])
+    page = client.get(f'/a/{aid}').get_data(as_text=True)
+    right = next(i for i, c in enumerate(re.findall(r'<bdi>(.*?)</bdi></button>', page)) if c == 'a')
+    client.post(f'/a/{aid}', data={'csrf': tok, 'pos': 0, 'choice': right})
+    assert '1/2 · 50%' in client.get('/').get_data(as_text=True)

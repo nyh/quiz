@@ -152,6 +152,11 @@ class Course:
         """Where a level or section is in the course, like 1.2.3."""
         return self._numbers.get(key, "")
 
+    def sections_in(self, level: Level) -> list[Section]:
+        """The sections in a level, at any depth."""
+        prefix = level.key + "/" if level.key else ""
+        return [s for k, s in self._sections.items() if k.startswith(prefix)]
+
     def count(self, level: Level) -> int:
         """How many sections there are in a level, at any depth."""
         return self._counts[level.key]
