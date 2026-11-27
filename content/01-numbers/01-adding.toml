@@ -1,0 +1,17 @@
+title = "חיבור"
+
+[[questions]]
+question = "כמה זה `2 + 3`?"
+answer   = "5"
+wrong    = ["4", "6", "23"]
+
+[[questions]]
+question = "כמה זה `7 + 8`?"
+answer   = "15"
+wrong    = ["14", "16", "78"]
+explain  = "`7 + 3 = 10`, ועוד 5 שנשארו מה־8: 15."
+
+[[questions]]
+question = "איזה מהתרגילים האלה שווה ל־10?"
+answer   = "`4 + 6`"
+wrong    = ["`3 + 6`", "`5 + 6`", "`2 + 7`"]

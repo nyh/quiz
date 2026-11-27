@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import quiz_buttons, crumbs with context %}
+{% block title %}{{ section.title }}{% endblock %}
+{% block body %}
+{{ crumbs(trail) }}
+<h1>{{ section.title }}</h1>
+<div class="actions">
+  {% if section.learn_html %}
+  <a class="button" href="{{ url_for('learn', key=section.key) }}">ללמוד את החומר</a>
+  {% endif %}
+  {{ quiz_buttons(section, current) }}
+</div>
+{% if not section.learn_html and not section.questions %}
+<p class="empty">בסעיף הזה עוד אין חומר ואין שאלות.</p>
+{% endif %}
+
+{% if past %}
+<h2>מבחנים קודמים</h2>
+<table class="past">
+  <thead><tr><th>מתי</th><th>ציון</th></tr></thead>
+  <tbody>
+  {% for a in past %}
+    <tr><td><a href="{{ url_for('attempt', aid=a.id) }}">{{ a.finished_at|localtime }}</a></td>
+        <td>{{ a.right }} מתוך {{ a.total }} ({{ a.percent }}%)</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

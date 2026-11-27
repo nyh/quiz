@@ -1,0 +1,155 @@
+# Copyright (C) 2026 Nadav Har'El
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+import os
+import re
+
+from conftest import csrf
+
+from quiz import db
+
+
+def start(client, key='numbers/adding'):
+    r = client.post(f'/start/{key}', data={'csrf': csrf(client)})
+    assert r.status_code == 302
+    return int(re.search(r'/a/(\d+)$', r.headers['Location']).group(1))
+
+
+def current(client, aid):
+    """The question on screen, and its choices in the order shown."""
+    html = client.get(f'/a/{aid}').get_data(as_text=True)
+    q = re.search(r'<h1 class="question"><bdi>(.*?)</bdi></h1>', html).group(1)
+    choices = re.findall(r'value="(\d+)"><bdi>(.*?)</bdi></button>', html)
+    pos = int(re.search(r'name="pos" value="(\d+)"', html).group(1))
+    return q, [c for _, c in choices], pos
+
+
+RIGHT = {'2 + 2?': '4', '1 + 1?': '2', '3 + 3?': '6'}
+
+
+def answer(client, aid, right: bool):
+    q, choices, pos = current(client, aid)
+    pick = next(i for i, c in enumerate(choices) if (c == RIGHT[q]) == right)
+    r = client.post(f'/a/{aid}', data={'csrf': csrf(client), 'pos': pos, 'choice': pick})
+    assert r.status_code == 302 and r.headers['Location'].endswith(f'/a/{aid}/{pos}')
+    return q, pos
+
+
+def test_home_shows_the_tree(client):
+    html = client.get('/').get_data(as_text=True)
+    for text in ('קורס', '1</span> מספרים', '1.1</span> חיבור',
+                 '2.1</span> בירות', '2.1.1</span> אירופה', '2.2</span> ריק'):
+        assert text in html
+    assert '/s/world/capitals/europe' in html
+
+
+def test_section_page(client):
+    html = client.get('/s/numbers/adding').get_data(as_text=True)
+    assert 'ללמוד את החומר' in html and '3 שאלות' in html
+    assert client.get('/s/numbers/nothing').status_code == 404
+    assert client.get('/s/numbers').status_code == 404
+
+
+def test_learn_page(client):
+    html = client.get('/learn/numbers/adding').get_data(as_text=True)
+    assert '<strong>מודגשת</strong>' in html and 'מספרים' in html
+    # A section with no material sends you back to the section page.
+    assert client.get('/learn/world/empty').status_code == 302
+
+
+def test_a_whole_quiz(client, cfg):
+    aid = start(client)
+    asked = set()
+    q, pos = answer(client, aid, right=True)
+    asked.add(q)
+    html = client.get(f'/a/{aid}/{pos}').get_data(as_text=True)
+    assert 'נכון!' in html and 'לשאלה הבאה' in html
+
+    q, pos = answer(client, aid, right=False)
+    asked.add(q)
+    html = client.get(f'/a/{aid}/{pos}').get_data(as_text=True)
+    assert 'טעות. התשובה הנכונה: <bdi>' + RIGHT[q] in html
+    assert 'התשובה שנבחרה' in html
+
+    q, pos = answer(client, aid, right=True)
+    asked.add(q)
+    assert asked == set(RIGHT)              # each question once
+    html = client.get(f'/a/{aid}/{pos}').get_data(as_text=True)
+    assert 'לציון' in html
+
+    html = client.get(f'/a/{aid}').get_data(as_text=True)
+    assert 'הציון: 2 מתוך 3' in html and '67%' in html
+    assert 'הטעויות במבחן הזה' in html
+
+    a = db.get(db.connect(cfg.db_path), aid)
+    assert a.finished_at and a.right == 2 and a.answered == 3
+    assert '2/3' in client.get('/').get_data(as_text=True)
+    assert 'מבחנים קודמים' in client.get('/s/numbers/adding').get_data(as_text=True)
+
+
+def test_answer_sent_twice_counts_once(client, cfg):
+    aid = start(client)
+    _, choices, pos = current(client, aid)
+    data = {'csrf': csrf(client), 'pos': pos, 'choice': 0}
+    client.post(f'/a/{aid}', data=data)
+    r = client.post(f'/a/{aid}', data={**data, 'choice': 1})
+    assert r.headers['Location'].endswith(f'/a/{aid}/0')
+    assert db.get(db.connect(cfg.db_path), aid).answered == 1
+
+
+def test_bad_choice(client):
+    aid = start(client)
+    assert client.post(f'/a/{aid}', data={'csrf': csrf(client), 'pos': 0,
+                                          'choice': 9}).status_code == 400
+
+
+def test_answer_needs_csrf(client, cfg):
+    aid = start(client)
+    assert client.post(f'/a/{aid}', data={'csrf': 'x', 'pos': 0,
+                                          'choice': 0}).status_code == 400
+    assert client.post('/start/numbers/adding', data={'csrf': 'x'}).status_code == 400
+    assert db.get(db.connect(cfg.db_path), aid).answered == 0
+
+
+def test_continue_or_start_from_scratch(client, cfg):
+    aid = start(client)
+    answer(client, aid, right=True)
+    html = client.get('/s/numbers/adding').get_data(as_text=True)
+    assert 'להמשיך את המבחן' in html and 'שאלה 2 מתוך 3' in html
+    assert f'/a/{aid}"' in html
+    new = start(client)
+    assert new != aid
+    conn = db.connect(cfg.db_path)
+    assert db.get(conn, aid).abandoned_at
+    assert db.open_attempt(conn, 'local', 'numbers/adding').id == new
+    # The abandoned quiz cannot be answered any more.
+    r = client.get(f'/a/{aid}')
+    assert r.headers['Location'].endswith('/s/numbers/adding')
+
+
+def test_section_without_questions(client):
+    html = client.get('/s/world/empty').get_data(as_text=True)
+    assert 'עוד אין חומר ואין שאלות' in html
+    assert client.post('/start/world/empty',
+                       data={'csrf': csrf(client)}).status_code == 302
+
+
+def test_removed_question_is_skipped(client, cfg):
+    aid = start(client)
+    q, _, _ = current(client, aid)
+    keep = [x for x in RIGHT if x != q]
+    p = cfg.content_dir / '01-numbers' / '01-adding.toml'
+    p.write_text('title = "חיבור"\n' + ''.join(
+        f'[[questions]]\nquestion = "{x}"\nanswer = "{RIGHT[x]}"\nwrong = ["0"]\n'
+        for x in keep), encoding='utf-8')
+    os.utime(p, ns=(1, 1))
+    q2, _, _ = current(client, aid)
+    assert q2 in keep
+    assert db.get(db.connect(cfg.db_path), aid).total == 2
+
+
+def test_formulas_in_backticks_read_left_to_right():
+    from quiz.web import inline
+    assert inline('כמה זה `10 - 3`?') == 'כמה זה <bdi dir="ltr">10 - 3</bdi>?'
+    assert inline('`<b>` & <i>') == '<bdi dir="ltr">&lt;b&gt;</bdi> &amp; &lt;i&gt;'
+    assert inline('no ` pair') == 'no ` pair'

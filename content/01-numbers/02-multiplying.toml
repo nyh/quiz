@@ -1,0 +1,12 @@
+title = "כפל"
+
+[[questions]]
+question = "כמה זה `3 × 4`?"
+answer   = "12"
+wrong    = ["7", "34", "10"]
+explain  = "`3 × 4` הוא `4 + 4 + 4`, כלומר 12."
+
+[[questions]]
+question = "כמה זה `5 × 0`?"
+answer   = "0"
+wrong    = ["5", "50", "1"]

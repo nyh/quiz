@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crumbs with context %}
+{% block title %}{{ section.title }}: הציון{% endblock %}
+{% block body %}
+{{ crumbs(trail, section) }}
+<h1>הציון: {{ attempt.right }} מתוך {{ attempt.total }}</h1>
+<p class="big-score">{{ attempt.percent }}%</p>
+<p class="lead">{{ attempt.finished_at|localtime }}</p>
+{% if mistakes %}
+<h2>הטעויות במבחן הזה</h2>
+<ol class="mistakes">
+  {% for m in mistakes %}
+  <li>
+    <p class="q"><bdi>{{ m.question|inline }}</bdi></p>
+    <p class="wrong">התשובה שנבחרה: <bdi>{{ m.chosen|inline }}</bdi></p>
+    <p class="right">התשובה הנכונה: <bdi>{{ m.answer|inline }}</bdi></p>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="verdict right">כל התשובות נכונות!</p>
+{% endif %}
+<div class="actions">
+  <form class="inline" method="post" action="{{ url_for('start', key=section.key) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button type="submit">מבחן חדש</button>
+  </form>
+  <a class="button secondary" href="{{ url_for('section', key=section.key) }}">חזרה לסעיף</a>
+  <a class="button secondary" href="{{ url_for('home') }}">לדף הראשי</a>
+</div>
+{% endblock %}

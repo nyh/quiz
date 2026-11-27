@@ -1,0 +1,109 @@
+# Copyright (C) 2026 Nadav Har'El
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+import os
+from pathlib import Path
+
+import pytest
+from conftest import make_content, write
+
+from quiz import content
+
+REPO_CONTENT = Path(__file__).parent.parent / 'content'
+
+
+def test_repository_content_is_valid():
+    assert content.load(REPO_CONTENT).sections()
+
+
+def test_tree_of_mixed_depth(tmp_path):
+    c = content.load(make_content(tmp_path))
+    assert c.title == 'קורס'
+    assert [x.path for x in c.root.children] == [('numbers',), ('world',)]
+    world = c.root.children[1]
+    assert [x.path for x in world.children] == [('world', 'capitals'), ('world', 'empty')]
+    s = c.section('world/capitals/europe')
+    assert s.title == 'אירופה'
+    assert [lv.title for lv in c.trail(s)] == ['העולם', 'בירות']
+    assert [x.key for x in c.sections()] == [
+        'numbers/adding', 'world/capitals/europe', 'world/empty']
+    assert c.section('world/capitals') is None
+
+
+def test_learning_material_is_markdown(tmp_path):
+    c = content.load(make_content(tmp_path))
+    assert '<strong>מודגשת</strong>' in c.section('numbers/adding').learn_html
+    assert c.section('world/empty').learn_html == ''
+
+
+def test_order_is_by_number_not_name(tmp_path):
+    write(tmp_path, 'index.toml', 'title = "x"\n')
+    for name in ('10-ten', '2-two', 'last', '1-one'):
+        write(tmp_path, f'{name}.toml', f'title = "{name}"\n')
+    c = content.load(tmp_path)
+    assert [x.key for x in c.root.children] == ['one', 'two', 'ten', 'last']
+
+
+def test_choices_keep_their_order_for_one_quiz(tmp_path):
+    q = content.load(make_content(tmp_path)).section('numbers/adding').questions[0]
+    assert sorted(q.choices('seed')) == sorted(['4', '3', '5'])
+    assert q.choices('seed') == q.choices('seed')
+    assert len({tuple(q.choices(str(i))) for i in range(30)}) > 1
+
+
+def test_question_id_ignores_spacing():
+    assert content.question_id('a  b\n') == content.question_id('a b')
+
+
+@pytest.mark.parametrize('rel, text, message', [
+    ('01-Bad.toml', 'title = "x"\n', 'lowercase'),
+    ('01-a.toml', 'name = "x"\n', 'unknown keys'),
+    ('01-a.toml', 'title = ""\n', 'title is missing'),
+    ('01-a.toml', 'title = "x"\n[[questions]]\nquestion = "q"\nanswer = "a"\nwrong = []\n',
+     'wrong must be'),
+    ('01-a.toml', 'title = "x"\n[[questions]]\nquestion = "q"\nanswer = "a"\nwrong = ["a"]\n',
+     'same answer appears twice'),
+    ('01-a.toml', 'title = "x"\n[[questions]]\nquestion = "q"\nanswer = "a"\nwrong = ["b"]\n'
+                  '[[questions]]\nquestion = "q"\nanswer = "c"\nwrong = ["d"]\n',
+     'questions 1 and 2 are the same'),
+    ('01-a.toml', 'title = "x"\n[[questions]]\nquestion = "q"\nwrong = ["b"]\n',
+     'answer is missing'),
+    ('01-a.md', 'text', 'no 01-a.toml beside it'),
+    ('notes.txt', 'text', 'not a directory'),
+    ('01-a.toml', 'title = [', 'index'),
+])
+def test_mistakes_are_reported(tmp_path, rel, text, message):
+    write(tmp_path, 'index.toml', 'title = "x"\n')
+    if message == 'index':
+        rel, message = 'index.toml', 'index.toml'
+    write(tmp_path, rel, text)
+    with pytest.raises(content.ContentError, match=message):
+        content.load(tmp_path)
+
+
+def test_two_entries_with_one_name(tmp_path):
+    write(tmp_path, 'index.toml', 'title = "x"\n')
+    write(tmp_path, '01-a.toml', 'title = "x"\n')
+    write(tmp_path, '02-a/index.toml', 'title = "x"\n')
+    with pytest.raises(content.ContentError, match='two entries named a'):
+        content.load(tmp_path)
+
+
+def test_level_needs_index(tmp_path):
+    write(tmp_path, 'index.toml', 'title = "x"\n')
+    write(tmp_path, '01-a/01-b.toml', 'title = "x"\n')
+    with pytest.raises(content.ContentError, match='index.toml: missing'):
+        content.load(tmp_path)
+
+
+def test_loader_reads_changes(tmp_path):
+    root = make_content(tmp_path)
+    loader = content.Loader(root)
+    assert loader.get().section('world/empty').title == 'ריק'
+    p = root / '02-world' / '02-empty.toml'
+    p.write_text('title = "חדש"\n', encoding='utf-8')
+    os.utime(p, ns=(1, 1))      # a different mtime even on a coarse clock
+    assert loader.get().section('world/empty').title == 'חדש'
+    p.write_text('title = [', encoding='utf-8')
+    with pytest.raises(content.ContentError):
+        loader.get()

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}כניסה{% endblock %}
+{% block body %}
+<h1>כניסה</h1>
+{% if error %}<div class="errors" role="alert"><p>{{ error }}</p></div>{% endif %}
+{% if google %}
+  <p><a class="button" href="{{ url_for('google_start', next=next) }}">כניסה עם Google</a></p>
+{% else %}
+  <p class="lead">הכניסה עם Google עוד לא הוגדרה בשרת.</p>
+{% endif %}
+{% endblock %}

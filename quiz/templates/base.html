@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ course_title }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ static('site.css') }}">
+</head>
+<body>
+<header class="bar">
+  <a class="home" href="{{ url_for('home') }}">{{ course_title or "לימוד" }}</a>
+  {% if require_login and user_email %}
+  <form class="inline" method="post" action="{{ url_for('logout') }}">
+    <span class="who">{{ user_email }}</span>
+    <button class="link" type="submit">יציאה</button>
+  </form>
+  {% endif %}
+</header>
+<main class="sheet">
+{% block body %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,47 @@
+{# The way into a section's quiz: continue the open one, or start one. #}
+{% macro quiz_buttons(section, current) %}
+{% if section.questions %}
+  {% if current %}
+    <a class="button" href="{{ url_for('attempt', aid=current.id) }}">להמשיך את המבחן
+      <span class="sub">(שאלה {{ current.answered + 1 }} מתוך {{ current.total }})</span></a>
+    <form class="inline" method="post" action="{{ url_for('start', key=section.key) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="secondary" type="submit">מבחן חדש מההתחלה</button>
+    </form>
+  {% else %}
+    <form class="inline" method="post" action="{{ url_for('start', key=section.key) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button type="submit">למבחן <span class="sub">({{ section.questions|length }} שאלות)</span></button>
+    </form>
+  {% endif %}
+{% endif %}
+{% endmacro %}
+
+{# Where a section is: the levels above it, from the top. #}
+{% macro crumbs(trail, section=None) %}
+<nav class="crumbs"><a href="{{ url_for('home') }}">ראשי</a>
+  {% for lv in trail %} › {{ lv.title }}{% endfor %}
+  {% if section %} › <a href="{{ url_for('section', key=section.key) }}">{{ section.title }}</a>{% endif %}</nav>
+{% endmacro %}
+
+{# The course as nested lists, numbered 1, 1.2, 1.2.3 ... #}
+{% macro tree(level, prefix, last) %}
+<ol class="tree depth-{{ level.path|length }}">
+{% for c in level.children %}
+  {% set num = prefix ~ loop.index %}
+  {% if c.questions is defined %}
+  <li class="leaf">
+    <a href="{{ url_for('section', key=c.key) }}"><span class="num">{{ num }}</span> {{ c.title }}</a>
+    {% set a = last.get(c.key) %}
+    {% if a %}<span class="score" title="הציון במבחן האחרון">{{ a.right }}/{{ a.total }}</span>{% endif %}
+  </li>
+  {% else %}
+  <li class="level">
+    <p class="level-title"><span class="num">{{ num }}</span> {{ c.title }}</p>
+    {% if c.intro_html %}<div class="intro" dir="auto">{{ c.intro_html|safe }}</div>{% endif %}
+    {{ tree(c, num ~ ".", last) }}
+  </li>
+  {% endif %}
+{% endfor %}
+</ol>
+{% endmacro %}

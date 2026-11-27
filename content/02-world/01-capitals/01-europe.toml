@@ -1,0 +1,16 @@
+title = "אירופה"
+
+[[questions]]
+question = "מהי בירת צרפת?"
+answer   = "פריז"
+wrong    = ["ליון", "מרסיי", "ניס"]
+
+[[questions]]
+question = "מהי בירת איטליה?"
+answer   = "רומא"
+wrong    = ["מילאנו", "ונציה", "נאפולי"]
+
+[[questions]]
+question = "מהי בירת ספרד?"
+answer   = "מדריד"
+wrong    = ["ברצלונה", "סביליה", "ולנסיה"]

@@ -1,0 +1,298 @@
+"""The course: a tree of levels, with sections at the bottom.
+
+All of it is read from plain files in ``content_dir``. Every directory is a
+level (a part, a chapter, a unit...), and every ``.toml`` file in it other than
+``index.toml`` is a section, the lowest level, where the learning material and
+the quiz are::
+
+    index.toml                  title = "..." (the course's)
+    01-numbers/                 a chapter
+        index.toml              title = "..."
+        index.md                optional: a few words shown under the title
+        01-adding.toml          a section: title = "...", and the questions
+        01-adding.md            optional: the section's learning material
+        02-fractions/           a sub-chapter, to any depth
+            index.toml
+            01-halves.toml
+            01-halves.md
+    02-words/
+        ...
+
+A directory may hold sections and sub-directories side by side, so one chapter
+can have sub-chapters while the next goes straight to its sections.
+
+The number at the front of a name only sets the order. What follows it is the
+level's or section's permanent identity, the one under which students' scores
+are kept, so it may be renumbered but should not be renamed.
+
+A section's questions, in its ``.toml``::
+
+    title = "..."
+
+    [[questions]]
+    question = "..."
+    answer   = "the right answer"
+    wrong    = ["a wrong answer", "another"]
+    explain  = "optional: shown after answering"
+
+Write a formula in backticks, `10 - 3`, in a question, an answer or an
+explanation, and in the learning material too: on a right-to-left page it then
+reads left to right, instead of being shown as 3 - 10.
+
+The choices are shown in a random order. A question is identified by its text,
+so fixing a typo in a question starts its history afresh, and that is all.
+"""
+
+# Copyright (C) 2026 Nadav Har'El
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+from __future__ import annotations
+
+import hashlib
+import os
+import random
+import re
+import threading
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+import markdown
+
+_NUMBER = re.compile(r"^\d+[-_]")
+_ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+
+
+class ContentError(Exception):
+    """Something in the content files is missing or malformed."""
+
+
+@dataclass(frozen=True)
+class Question:
+    id: str
+    text: str
+    answer: str
+    wrong: tuple[str, ...]
+    explain: str = ""
+
+    def choices(self, seed: str) -> list[str]:
+        """All the answers, in an order fixed by ``seed`` (one per quiz), so a
+        reload shows the same order. String seeds do not depend on Python's
+        hash randomization."""
+        opts = [self.answer, *self.wrong]
+        random.Random(f"{seed}:{self.id}").shuffle(opts)
+        return opts
+
+
+@dataclass(frozen=True)
+class Section:
+    """The lowest level: learning material and a quiz."""
+    path: tuple[str, ...]           # identities from the top, e.g. ("numbers", "adding")
+    title: str
+    learn_html: str
+    questions: tuple[Question, ...]
+
+    @property
+    def key(self) -> str:
+        """How URLs and the database refer to this section."""
+        return "/".join(self.path)
+
+    def question(self, qid: str) -> Question | None:
+        for q in self.questions:
+            if q.id == qid:
+                return q
+        return None
+
+
+@dataclass(frozen=True)
+class Level:
+    """A directory: the course itself, a chapter, a sub-chapter..."""
+    path: tuple[str, ...]           # () for the course
+    title: str
+    intro_html: str
+    children: tuple[Level | Section, ...]
+
+    @property
+    def key(self) -> str:
+        return "/".join(self.path)
+
+
+class Course:
+    def __init__(self, root: Level) -> None:
+        self.root = root
+        self.title = root.title
+        self._sections: dict[str, Section] = {}
+        self._levels: dict[str, Level] = {}
+        self._index(root)
+
+    def _index(self, level: Level) -> None:
+        self._levels[level.key] = level
+        for c in level.children:
+            if isinstance(c, Level):
+                self._index(c)
+            else:
+                self._sections[c.key] = c
+
+    def section(self, key: str) -> Section | None:
+        return self._sections.get(key)
+
+    def sections(self) -> list[Section]:
+        return list(self._sections.values())
+
+    def levels(self) -> list[Level]:
+        """All levels below the course itself."""
+        return [lv for k, lv in self._levels.items() if k]
+
+    def trail(self, section: Section) -> list[Level]:
+        """The levels above a section, from the top, without the course."""
+        return [self._levels["/".join(section.path[:i])]
+                for i in range(1, len(section.path))]
+
+
+def question_id(text: str) -> str:
+    return hashlib.sha256(" ".join(text.split()).encode()).hexdigest()[:12]
+
+
+def _order(path: Path):
+    """By the number in front, as a number, so 10-x comes after 2-x; names
+    without a number come last."""
+    m = _NUMBER.match(path.name)
+    return (int(m.group()[:-1]) if m else float("inf"), path.name)
+
+
+def _ident(path: Path) -> str:
+    name = path.name if path.is_dir() else path.stem
+    ident = _NUMBER.sub("", name)
+    if not _ID.fullmatch(ident):
+        raise ContentError(
+            f"{path}: after the number, a name may have only lowercase English "
+            f"letters, digits and dashes, like 01-fractions")
+    return ident
+
+
+def _toml(path: Path, allowed: set[str]) -> dict:
+    try:
+        with open(path, "rb") as f:
+            raw = tomllib.load(f)
+    except FileNotFoundError as e:
+        raise ContentError(f"{path}: missing") from e
+    except tomllib.TOMLDecodeError as e:
+        raise ContentError(f"{path}: {e}") from e
+    unknown = set(raw) - allowed
+    if unknown:
+        raise ContentError(f"{path}: unknown keys: {', '.join(sorted(unknown))}")
+    return raw
+
+
+def _text(path: Path, raw: dict, key: str, *, required: bool = True) -> str:
+    value = raw.get(key, "")
+    if not isinstance(value, str):
+        raise ContentError(f"{path}: {key} must be a string")
+    value = value.strip()
+    if required and not value:
+        raise ContentError(f"{path}: {key} is missing or empty")
+    return value
+
+
+def _markdown(path: Path) -> str:
+    if not path.is_file():
+        return ""
+    # The content is ours, from the repository, so HTML in it is allowed.
+    return markdown.markdown(path.read_text(encoding="utf-8"),
+                             extensions=["extra", "sane_lists"])
+
+
+def _question(path: Path, n: int, raw) -> Question:
+    where = f"{path}: question {n}"
+    if not isinstance(raw, dict):
+        raise ContentError(f"{where}: must be a [[questions]] table")
+    unknown = set(raw) - {"question", "answer", "wrong", "explain"}
+    if unknown:
+        raise ContentError(f"{where}: unknown keys: {', '.join(sorted(unknown))}")
+    text = _text(Path(where), raw, "question")
+    answer = _text(Path(where), raw, "answer")
+    wrong = raw.get("wrong")
+    if (not isinstance(wrong, list) or not wrong
+            or not all(isinstance(w, str) and w.strip() for w in wrong)):
+        raise ContentError(f"{where}: wrong must be a list of one or more answers")
+    wrong = tuple(w.strip() for w in wrong)
+    if len({answer, *wrong}) != 1 + len(wrong):
+        raise ContentError(f"{where}: the same answer appears twice")
+    explain = _text(Path(where), raw, "explain", required=False)
+    return Question(question_id(text), text, answer, wrong, explain)
+
+
+def _section(parent: tuple[str, ...], path: Path) -> Section:
+    raw = _toml(path, {"title", "questions"})
+    title = _text(path, raw, "title")
+    qs = raw.get("questions", [])
+    if not isinstance(qs, list):
+        raise ContentError(f"{path}: questions must be written as [[questions]]")
+    questions = tuple(_question(path, i, q) for i, q in enumerate(qs, 1))
+    seen: dict[str, int] = {}
+    for i, q in enumerate(questions, 1):
+        if q.id in seen:
+            raise ContentError(f"{path}: questions {seen[q.id]} and {i} are the same")
+        seen[q.id] = i
+    return Section((*parent, _ident(path)), title,
+                   _markdown(path.with_suffix(".md")), questions)
+
+
+def _level(path: Path, ids: tuple[str, ...]) -> Level:
+    raw = _toml(path / "index.toml", {"title"})
+    title = _text(path / "index.toml", raw, "title")
+    children: list[Level | Section] = []
+    for p in sorted(path.iterdir(), key=_order):
+        if p.name.startswith((".", "_")) or p.name in ("index.toml", "index.md"):
+            continue
+        if p.is_dir():
+            children.append(_level(p, (*ids, _ident(p))))
+        elif p.suffix == ".toml":
+            children.append(_section(ids, p))
+        elif p.suffix == ".md":
+            if not p.with_suffix(".toml").is_file():
+                raise ContentError(f"{p}: no {p.with_suffix('.toml').name} beside it, "
+                                   f"with the section's title")
+        else:
+            raise ContentError(f"{p}: not a directory, a section's .toml or its .md")
+    names = [c.path[-1] for c in children]
+    dup = {n for n in names if names.count(n) > 1}
+    if dup:
+        raise ContentError(f"{path}: two entries named {', '.join(sorted(dup))}")
+    return Level(ids, title, _markdown(path / "index.md"), tuple(children))
+
+
+def load(root: Path) -> Course:
+    if not root.is_dir():
+        raise ContentError(f"{root}: content_dir is not a directory")
+    return Course(_level(root, ()))
+
+
+class Loader:
+    """The course, read again whenever a file in it changes, so that while
+    writing content a reload in the browser shows the change."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._signature: tuple | None = None
+        self._course: Course | None = None
+        self._lock = threading.Lock()
+
+    def _scan(self) -> tuple:
+        out = []
+        for dirpath, dirnames, filenames in os.walk(self.root):
+            dirnames.sort()
+            for f in sorted(filenames):
+                st = os.stat(os.path.join(dirpath, f))
+                out.append((dirpath, f, st.st_mtime_ns, st.st_size))
+        return tuple(out)
+
+    def get(self) -> Course:
+        sig = self._scan()
+        with self._lock:
+            if sig != self._signature or self._course is None:
+                # On an error nothing is remembered, so the next request tries
+                # again (presumably after the mistake was fixed).
+                self._course = load(self.root)
+                self._signature = sig
+            return self._course

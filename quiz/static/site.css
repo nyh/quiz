@@ -1,0 +1,156 @@
+/* Copyright (C) 2026 Nadav Har'El
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+
+:root {
+  --bg: #f6f8fa;
+  --fg: #1f2a33;
+  --muted: #5f6b76;
+  --accent: #1d6a8a;
+  --accent-fg: #fff;
+  --card: #fff;
+  --line: #dbe3ea;
+  --right: #1e7b34;
+  --right-bg: #e7f5ea;
+  --wrong: #b3261e;
+  --wrong-bg: #fdecea;
+  --font: "Rubik", "Heebo", "Assistant", "Noto Sans Hebrew", "Arial Hebrew",
+          "Droid Sans Hebrew", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+h1 { font-size: 1.7rem; line-height: 1.25; margin: .5rem 0 .75rem; color: var(--accent); }
+h2 { font-size: 1.25rem; margin: 1.5rem 0 .5rem; }
+a { color: var(--accent); }
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .25rem 1rem;
+  padding: .6rem 1rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.bar .home { font-weight: 700; text-decoration: none; font-size: 1.1rem; }
+.bar .who { color: var(--muted); font-size: .9rem; margin-inline-end: .5rem; }
+
+.sheet { max-width: 44rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+.lead { color: var(--muted); margin-top: 0; }
+.empty { color: var(--muted); }
+.crumbs { font-size: .95rem; color: var(--muted); }
+.intro { color: var(--muted); }
+.intro p { margin: .25rem 0; }
+
+/* ------------------------------------------------------------ the course */
+
+.tree { list-style: none; padding: 0; margin: 0; }
+.tree .tree { padding-inline-start: 1.25rem; }
+.tree .level { margin: 1rem 0 .5rem; }
+.level-title { margin: 0 0 .25rem; font-weight: 700; }
+.depth-0 > .level > .level-title { font-size: 1.3rem; color: var(--accent); }
+.depth-0 > .level { margin-top: 1.5rem; }
+.leaf {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: .45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.leaf a { text-decoration: none; }
+.leaf a:hover { text-decoration: underline; }
+.num { color: var(--muted); font-variant-numeric: tabular-nums; margin-inline-end: .35rem; }
+.score {
+  font-size: .9rem;
+  padding: 0 .6rem;
+  border-radius: 999px;
+  background: var(--line);
+  white-space: nowrap;
+  direction: ltr;
+}
+
+/* ------------------------------------------------------------ buttons */
+
+button, .button {
+  display: inline-block;
+  font: inherit;
+  font-weight: 600;
+  padding: .7rem 1.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  text-decoration: none;
+  cursor: pointer;
+}
+button.secondary, .button.secondary {
+  background: transparent;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+button.link { background: none; color: var(--accent); padding: 0; font-weight: normal; text-decoration: underline; }
+form.inline { display: inline; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; align-items: center; }
+.sub { font-weight: normal; opacity: .85; font-size: .9em; }
+
+/* ------------------------------------------------------------ learning */
+
+.learn { background: var(--card); border-radius: .8rem; padding: .5rem 1.25rem; border: 1px solid var(--line); }
+.learn img { max-width: 100%; height: auto; }
+.learn table { border-collapse: collapse; }
+.learn th, .learn td { border: 1px solid var(--line); padding: .3rem .6rem; }
+
+/* ------------------------------------------------------------ a quiz */
+
+.progress { color: var(--muted); margin: .5rem 0 0; }
+.question { color: var(--fg); font-size: 1.4rem; white-space: pre-line; }
+.choices { display: flex; flex-direction: column; gap: .6rem; list-style: none; padding: 0; margin: 1rem 0; }
+.choice {
+  display: block;
+  width: 100%;
+  text-align: start;
+  font-weight: normal;
+  font-size: 1.1rem;
+  padding: .8rem 1.1rem;
+  border-radius: .7rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1.5px solid var(--line);
+}
+button.choice:hover, button.choice:focus-visible { border-color: var(--accent); outline: none; }
+.choice.right { border-color: var(--right); background: var(--right-bg); }
+.choice.wrong { border-color: var(--wrong); background: var(--wrong-bg); }
+.choice .mark { color: var(--muted); font-size: .9rem; }
+.verdict { font-size: 1.3rem; font-weight: 700; margin: .5rem 0; }
+.verdict.right { color: var(--right); }
+.verdict.wrong { color: var(--wrong); }
+.explain { background: var(--card); border-inline-start: 4px solid var(--accent); padding: .6rem 1rem; border-radius: .4rem; white-space: pre-line; }
+
+.big-score { font-size: 3rem; font-weight: 700; margin: 0; color: var(--accent); }
+.mistakes li { margin-bottom: 1rem; }
+.mistakes p { margin: .1rem 0; }
+.mistakes .q { font-weight: 600; white-space: pre-line; }
+.mistakes .wrong { color: var(--wrong); }
+.mistakes .right { color: var(--right); }
+
+table.past { border-collapse: collapse; width: 100%; }
+table.past th, table.past td { text-align: start; padding: .35rem .5rem; border-bottom: 1px solid var(--line); }
+table.past th { color: var(--muted); font-weight: normal; }
+
+.errors { background: var(--wrong-bg); color: var(--wrong); border-radius: .6rem; padding: .25rem 1rem; margin: 1rem 0; }
+pre.error { white-space: pre-wrap; background: var(--wrong-bg); padding: 1rem; border-radius: .6rem; }
+
+/* `2 + 3 = 5` in the material: a formula reads left to right even in a
+   right-to-left paragraph, and does not reorder the text around it. */
+.learn code { direction: ltr; unicode-bidi: isolate; font-family: inherit; background: var(--bg); padding: 0 .25rem; border-radius: .25rem; }

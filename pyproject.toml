@@ -1,0 +1,33 @@
+[project]
+name = "quiz"
+version = "0.1.0"
+description = "Teaching material in chapters and sections, with multiple-choice quizzes; Hebrew user interface"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Nadav Har'El" }]
+requires-python = ">=3.11"          # tomllib in the stdlib
+dependencies = [
+    "Flask",                        # web framework, Jinja2
+    "requests",                     # Google OAuth token exchange
+    "gunicorn",                     # WSGI server behind Apache
+    "Markdown",                     # the learning material, pure Python
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+quiz = "quiz.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["quiz*"]
+
+[tool.setuptools.package-data]
+quiz = ["templates/*.html", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
