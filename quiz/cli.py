@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -102,7 +103,13 @@ def main(argv: list[str] | None = None) -> None:
     pc.set_defaults(fn=cmd_check)
 
     args = p.parse_args(argv)
-    args.fn(args)
+    try:
+        args.fn(args)
+    except BrokenPipeError:
+        # The output went to a pipe that closed early, as `quiz check | head`
+        # does: not an error. Point stdout at nothing, so that Python's own
+        # flush at exit does not complain again.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 if __name__ == "__main__":
