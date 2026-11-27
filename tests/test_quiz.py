@@ -252,3 +252,15 @@ def test_all_questions_with_answers(client):
     # A section without questions has no such page.
     assert client.get('/questions/world/empty').status_code == 302
     assert client.get('/questions/numbers/nothing').status_code == 404
+
+
+def test_total_at_the_top_of_a_level(client):
+    # Nothing tried yet: no total.
+    assert 'class="total"' not in client.get('/').get_data(as_text=True)
+    aid = start(client)
+    answer(client, aid, right=True)
+    html = client.get('/').get_data(as_text=True)
+    # The whole course: 1 right out of the 4 questions in it.
+    assert 'בכל הקורס:' in html and '1/4 · 25%' in html
+    html = client.get('/c/numbers').get_data(as_text=True)
+    assert 'בפרק כולו:' in html and '1/3 · 33%' in html

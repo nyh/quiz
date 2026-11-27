@@ -249,6 +249,7 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
         scores = {ch.key: score(c.sections_in(ch) if isinstance(ch, content.Level) else [ch])
                   for ch in level.children}
         return render_template("level.html", course=c, level=level, scores=scores,
+                               total=score(c.sections_in(level)),
                                trail=c.trail(level) if level.path else [])
 
     @app.get("/")

@@ -201,3 +201,6 @@ h1 .num { color: var(--muted); font-weight: normal; }
 .all-questions .q { font-weight: 600; margin: 0 0 .4rem; white-space: pre-line; }
 .all-questions .choices { margin: .25rem 0; gap: .35rem; }
 .all-questions .choice { font-size: 1rem; padding: .45rem .9rem; }
+/* The level's own total, under its title. */
+.total { margin: -.25rem 0 1rem; color: var(--muted); }
+.total .score { font-size: 1rem; }

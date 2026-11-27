@@ -17,6 +17,9 @@
 {% block body %}
 {% if level.path %}{{ crumbs(trail) }}{% endif %}
 <h1>{% if level.path %}<span class="num">{{ course.number(level.key) }}</span> {% endif %}{{ level.title }}</h1>
+{% if total[1] and total[2] %}
+<p class="total">{% if level.path %}בפרק כולו:{% else %}בכל הקורס:{% endif %} {{ score_badge(total) }}</p>
+{% endif %}
 {% if level.intro_html %}<div class="intro" dir="auto">{{ level.intro_html|media }}</div>{% endif %}
 {% if level.children %}
 <ol class="tree">
