@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ section.title }}: שאלה {{ ans.pos + 1 }}{% endblock %}
+{% from "_macros.html" import crumbs with context %}
 {% block body %}
-<p class="progress">{{ section.title }} · שאלה {{ ans.pos + 1 }} מתוך {{ attempt.total }}</p>
+{{ crumbs(trail, section) }}
+<p class="progress">שאלה {{ ans.pos + 1 }} מתוך {{ attempt.total }}
+  · <a href="{{ url_for('section', key=section.key) }}">יציאה מהמבחן</a> (אפשר להמשיך אחר כך)</p>
 <h1 class="question"><bdi>{{ ans.question|inline }}</bdi></h1>
 {% if ans.correct %}
 <p class="verdict right" role="status">✓ נכון!</p>

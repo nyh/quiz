@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ section.title }}: שאלה {{ attempt.answered + 1 }}{% endblock %}
+{% from "_macros.html" import crumbs with context %}
 {% block body %}
-<p class="progress">{{ section.title }} · שאלה {{ attempt.answered + 1 }} מתוך {{ attempt.total }}</p>
+{{ crumbs(trail, section) }}
+<p class="progress">שאלה {{ attempt.answered + 1 }} מתוך {{ attempt.total }}
+  · <a href="{{ url_for('section', key=section.key) }}">יציאה מהמבחן</a> (אפשר להמשיך אחר כך)</p>
 <h1 class="question"><bdi>{{ question.text|inline }}</bdi></h1>
 <form class="choices" method="post" action="{{ url_for('answer', aid=attempt.id) }}">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">

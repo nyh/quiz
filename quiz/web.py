@@ -320,6 +320,7 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
             return redirect(url_for("section", key=s.key))
         q = s.question(a.questions[a.answered])
         return render_template("question.html", section=s, attempt=a, question=q,
+                               trail=course().trail(s),
                                choices=q.choices(a.seed))
 
     @app.post("/a/<int:aid>")
@@ -361,6 +362,7 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
             choices = list(dict.fromkeys([ans.chosen, ans.answer]))
         return render_template(
             "feedback.html", section=s, attempt=a, ans=ans, choices=choices,
+            trail=course().trail(s),
             explain=q.explain if q else "", last=pos + 1 >= a.total)
 
     # ---------------------------------------------------------- signing in

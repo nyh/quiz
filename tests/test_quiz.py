@@ -189,3 +189,13 @@ def test_media_from_the_content_directory(client, cfg):
     assert client.get('/media/01-numbers/01-adding.toml').status_code == 404
     assert client.get('/media/../config.png').status_code == 404
     assert client.get('/media/01-numbers/_media/none.png').status_code == 404
+
+
+def test_a_quiz_can_be_left(client):
+    aid = start(client)
+    html = client.get(f'/a/{aid}').get_data(as_text=True)
+    assert 'href="/c/numbers">מספרים</a>' in html
+    assert 'href="/s/numbers/adding">' in html and 'יציאה מהמבחן' in html
+    answer(client, aid, right=True)
+    html = client.get(f'/a/{aid}/0').get_data(as_text=True)
+    assert 'href="/s/numbers/adding">' in html and 'יציאה מהמבחן' in html
