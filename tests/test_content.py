@@ -122,9 +122,11 @@ def test_images_relative_to_their_file(tmp_path):
     write(tmp_path, 'index.toml', 'title = "x"\n')
     write(tmp_path, '01-ch/index.toml', 'title = "x"\n')
     write(tmp_path, '01-ch/01-a.toml', 'title = "x"\n')
-    write(tmp_path, '01-ch/01-a.md', '![רובה](_media/r.png)\n\n![](https://example.org/x.png)\n')
+    write(tmp_path, '01-ch/01-a.md', '![רובה](_media/r.png)\n\n![](https://example.org/x.png)\n\n'
+                                     '![](_media/p.png){: .left}\n')
     html = content.load(tmp_path).section('ch/a').learn_html
     assert '<a class="figure" href="media:01-ch/_media/r.png"' in html
+    assert '<a class="figure left" href="media:01-ch/_media/p.png"' in html
     assert 'src="media:01-ch/_media/r.png"' in html
     assert 'src="https://example.org/x.png"' in html
     write(tmp_path, '01-ch/01-a.md', '![](../../outside.png)\n')

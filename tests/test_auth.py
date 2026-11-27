@@ -51,7 +51,7 @@ def test_student_signs_in(site, monkeypatch):
     r = sign_in(monkeypatch, c, 'Kid@Example.com')
     assert r.headers['Location'] == '/quiz/'
     html = c.get('/quiz/').get_data(as_text=True)
-    assert 'kid@example.com' in html and 'href="/quiz/s/numbers/adding"' in html
+    assert 'kid@example.com' in html and 'href="/quiz/c/numbers"' in html
     c.post('/quiz/logout')
     assert c.get('/quiz/').status_code == 302
 

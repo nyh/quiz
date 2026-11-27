@@ -35,12 +35,32 @@ def answer(client, aid, right: bool):
     return q, pos
 
 
-def test_home_shows_the_tree(client):
+def test_home_shows_only_the_top_level(client):
     html = client.get('/').get_data(as_text=True)
-    for text in ('קורס', '1</span> מספרים', '1.1</span> חיבור',
-                 '2.1</span> בירות', '2.1.1</span> אירופה', '2.2</span> ריק'):
-        assert text in html
-    assert '/s/world/capitals/europe' in html
+    assert 'קורס' in html
+    assert '1</span> מספרים' in html and 'href="/c/numbers"' in html
+    assert '2</span> העולם' in html and 'href="/c/world"' in html
+    assert '1 סעיף' in html and '2 סעיפים' in html
+    assert 'חיבור' not in html and 'אירופה' not in html
+
+
+def test_level_page_shows_one_level_down(client):
+    html = client.get('/c/world').get_data(as_text=True)
+    assert '2.1</span> בירות' in html and 'href="/c/world/capitals"' in html
+    assert '2.2</span> ריק' in html and 'href="/s/world/empty"' in html
+    assert 'אירופה' not in html
+    html = client.get('/c/world/capitals').get_data(as_text=True)
+    assert '2.1.1</span> אירופה' in html and 'href="/s/world/capitals/europe"' in html
+    # The way back up: every level above is a link.
+    assert 'href="/c/world">העולם</a>' in html
+    assert client.get('/c/nothing').status_code == 404
+    assert client.get('/c/numbers/adding').status_code == 404      # a section
+
+
+def test_section_crumbs_link_to_levels(client):
+    html = client.get('/s/world/capitals/europe').get_data(as_text=True)
+    assert 'href="/c/world">העולם</a>' in html
+    assert 'href="/c/world/capitals">בירות</a>' in html
 
 
 def test_section_page(client):
@@ -83,7 +103,7 @@ def test_a_whole_quiz(client, cfg):
 
     a = db.get(db.connect(cfg.db_path), aid)
     assert a.finished_at and a.right == 2 and a.answered == 3
-    assert '2/3' in client.get('/').get_data(as_text=True)
+    assert '2/3' in client.get('/c/numbers').get_data(as_text=True)
     assert 'מבחנים קודמים' in client.get('/s/numbers/adding').get_data(as_text=True)
 
 

@@ -20,28 +20,6 @@
 {# Where a section is: the levels above it, from the top. #}
 {% macro crumbs(trail, section=None) %}
 <nav class="crumbs"><a href="{{ url_for('home') }}">ראשי</a>
-  {% for lv in trail %} › {{ lv.title }}{% endfor %}
+  {% for lv in trail %} › <a href="{{ url_for('level', key=lv.key) }}">{{ lv.title }}</a>{% endfor %}
   {% if section %} › <a href="{{ url_for('section', key=section.key) }}">{{ section.title }}</a>{% endif %}</nav>
-{% endmacro %}
-
-{# The course as nested lists, numbered 1, 1.2, 1.2.3 ... #}
-{% macro tree(level, prefix, last) %}
-<ol class="tree depth-{{ level.path|length }}">
-{% for c in level.children %}
-  {% set num = prefix ~ loop.index %}
-  {% if c.questions is defined %}
-  <li class="leaf">
-    <a href="{{ url_for('section', key=c.key) }}"><span class="num">{{ num }}</span> {{ c.title }}</a>
-    {% set a = last.get(c.key) %}
-    {% if a %}<span class="score" title="הציון במבחן האחרון">{{ a.right }}/{{ a.total }}</span>{% endif %}
-  </li>
-  {% else %}
-  <li class="level">
-    <p class="level-title"><span class="num">{{ num }}</span> {{ c.title }}</p>
-    {% if c.intro_html %}<div class="intro" dir="auto">{{ c.intro_html|media }}</div>{% endif %}
-    {{ tree(c, num ~ ".", last) }}
-  </li>
-  {% endif %}
-{% endfor %}
-</ol>
 {% endmacro %}

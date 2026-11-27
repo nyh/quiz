@@ -41,7 +41,8 @@ reads left to right, instead of being shown as 3 - 10.
 
 Images go in a directory whose name starts with an underscore, such as
 ``_media/``, which is otherwise ignored; Markdown refers to them relative to
-its own file: ``![](_media/rifle.png)``.
+its own file: ``![](_media/rifle.png)``. A picture is as wide as the text, or,
+with ``{: .right}`` or ``{: .left}`` after it, beside the text on that side.
 
 The choices are shown in a random order. A question is identified by its text,
 so fixing a typo in a question starts its history afresh, and that is all.
@@ -127,15 +128,33 @@ class Course:
         self.title = root.title
         self._sections: dict[str, Section] = {}
         self._levels: dict[str, Level] = {}
-        self._index(root)
+        self._numbers: dict[str, str] = {}      # key -> "1.2.3"
+        self._counts: dict[str, int] = {}       # level key -> sections in it
+        self._index(root, "")
 
-    def _index(self, level: Level) -> None:
+    def _index(self, level: Level, number: str) -> int:
         self._levels[level.key] = level
-        for c in level.children:
+        count = 0
+        for i, c in enumerate(level.children, 1):
+            self._numbers[c.key] = f"{number}{i}"
             if isinstance(c, Level):
-                self._index(c)
+                count += self._index(c, f"{number}{i}.")
             else:
                 self._sections[c.key] = c
+                count += 1
+        self._counts[level.key] = count
+        return count
+
+    def level(self, key: str) -> Level | None:
+        return self._levels.get(key)
+
+    def number(self, key: str) -> str:
+        """Where a level or section is in the course, like 1.2.3."""
+        return self._numbers.get(key, "")
+
+    def count(self, level: Level) -> int:
+        """How many sections there are in a level, at any depth."""
+        return self._counts[level.key]
 
     def section(self, key: str) -> Section | None:
         return self._sections.get(key)
@@ -147,10 +166,11 @@ class Course:
         """All levels below the course itself."""
         return [lv for k, lv in self._levels.items() if k]
 
-    def trail(self, section: Section) -> list[Level]:
-        """The levels above a section, from the top, without the course."""
-        return [self._levels["/".join(section.path[:i])]
-                for i in range(1, len(section.path))]
+    def trail(self, item: Section | Level) -> list[Level]:
+        """The levels above a section or a level, from the top, without the
+        course."""
+        return [self._levels["/".join(item.path[:i])]
+                for i in range(1, len(item.path))]
 
 
 def question_id(text: str) -> str:
@@ -223,7 +243,10 @@ def _images(html: str, path: Path, root: Path) -> str:
             raise ContentError(f"{path}: image {src} is outside the content directory")
         url = MEDIA + rel.as_posix()
         tag = m.group().replace(f'src="{src}"', f'src="{url}"')
-        return f'<a class="figure" href="{url}" target="_blank">{tag}</a>'
+        # {: .right} or {: .left} after the image: beside the text, on that side.
+        side = re.search(r'\bclass="(right|left)"', tag)
+        cls = f"figure {side.group(1)}" if side else "figure"
+        return f'<a class="{cls}" href="{url}" target="_blank">{tag}</a>'
     return _IMG.sub(one, html)
 
 

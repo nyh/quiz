@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crumbs with context %}
+{% block title %}{{ level.title }}{% endblock %}
+{% block body %}
+{% if level.path %}{{ crumbs(trail) }}{% endif %}
+<h1>{% if level.path %}<span class="num">{{ course.number(level.key) }}</span> {% endif %}{{ level.title }}</h1>
+{% if level.intro_html %}<div class="intro" dir="auto">{{ level.intro_html|media }}</div>{% endif %}
+{% if level.children %}
+<ol class="tree">
+{% for c in level.children %}
+  {% if c.questions is defined %}
+  <li class="leaf">
+    <a href="{{ url_for('section', key=c.key) }}"><span class="num">{{ course.number(c.key) }}</span> {{ c.title }}</a>
+    {% set a = last.get(c.key) %}
+    {% if a %}<span class="score" title="הציון במבחן האחרון">{{ a.right }}/{{ a.total }}</span>{% endif %}
+  </li>
+  {% else %}
+  <li class="leaf level">
+    <a href="{{ url_for('level', key=c.key) }}"><span class="num">{{ course.number(c.key) }}</span> {{ c.title }}</a>
+    <span class="count">{{ course.count(c) }} {% if course.count(c) == 1 %}סעיף{% else %}סעיפים{% endif %}</span>
+  </li>
+  {% endif %}
+{% endfor %}
+</ol>
+{% else %}
+<p class="empty">עוד אין כאן תוכן.</p>
+{% endif %}
+{% endblock %}

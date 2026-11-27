@@ -2,7 +2,8 @@
 
 | URL                | what                                                   |
 |--------------------|--------------------------------------------------------|
-| ``/``              | the whole course: its levels, and the sections in them |
+| ``/``              | the course's top level: its parts                      |
+| ``/c/<path>``      | a level: the levels and sections in it, one deep       |
 | ``/s/<path>``      | a section: learn, or take the quiz; past scores        |
 | ``/learn/<path>``  | the section's learning material                        |
 | ``/start/<path>``  | POST: a new quiz on the section, from the beginning    |
@@ -222,11 +223,24 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
             abort(404)
         return s
 
+    def level_page(level: content.Level):
+        c = course()
+        return render_template("level.html", course=c, level=level,
+                               trail=c.trail(level) if level.path else [],
+                               last=db.last_finished(conn(), student()))
+
     @app.get("/")
     @students_only
     def home():
-        return render_template("home.html", course=course(),
-                               last=db.last_finished(conn(), student()))
+        return level_page(course().root)
+
+    @app.get("/c/<path:key>")
+    @students_only
+    def level(key: str):
+        lv = course().level(key)
+        if lv is None or not key:
+            abort(404)
+        return level_page(lv)
 
     @app.get("/s/<path:key>")
     @students_only
