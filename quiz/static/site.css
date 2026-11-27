@@ -154,3 +154,22 @@ pre.error { white-space: pre-wrap; background: var(--wrong-bg); padding: 1rem; b
 /* `2 + 3 = 5` in the material: a formula reads left to right even in a
    right-to-left paragraph, and does not reorder the text around it. */
 .learn code { direction: ltr; unicode-bidi: isolate; font-family: inherit; background: var(--bg); padding: 0 .25rem; border-radius: .25rem; }
+
+/* "Food for thought" boxes and quotations in the material. */
+.learn blockquote {
+  margin: 1rem 0;
+  padding: .6rem 1rem;
+  background: var(--bg);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: .4rem;
+}
+.learn blockquote p { margin: .25rem 0; }
+.learn blockquote.poem { font-size: 1.15rem; line-height: 1.9; }
+.learn ol, .learn ul { padding-inline-start: 1.5rem; }
+.learn li { margin: .35rem 0; }
+
+/* Footnotes ([^1] in the Markdown): not exam material, so smaller. */
+.learn .footnote { font-size: .9rem; color: var(--muted); }
+.learn .footnote hr { border: 0; border-top: 1px solid var(--line); }
+.learn sup a { text-decoration: none; }
+.nowrap { white-space: nowrap; }

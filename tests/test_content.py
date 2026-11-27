@@ -107,3 +107,12 @@ def test_loader_reads_changes(tmp_path):
     p.write_text('title = [', encoding='utf-8')
     with pytest.raises(content.ContentError):
         loader.get()
+
+
+def test_number_ranges_are_not_split(tmp_path):
+    write(tmp_path, 'index.toml', 'title = "x"\n')
+    write(tmp_path, '01-a.toml', 'title = "x"\n')
+    write(tmp_path, '01-a.md', 'אימבר (1856-1909) נכתב ב-1878. [קישור](#x-1)\n')
+    html = content.load(tmp_path).section('a').learn_html
+    assert '(<span class="nowrap">1856-1909</span>)' in html
+    assert 'ב-1878' in html and 'href="#x-1"' in html

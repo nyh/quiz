@@ -11,3 +11,6 @@ secret_key
 *.sqlite
 *.sqlite-*
 state/
+
+# The real course material: not in this repository (see INSTALL.md)
+/course/

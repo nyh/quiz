@@ -194,12 +194,19 @@ def _text(path: Path, raw: dict, key: str, *, required: bool = True) -> str:
     return value
 
 
+# Numbers joined by hyphens, like the years 1856-1909: in right-to-left text
+# a browser would happily break the line after the hyphen, leaving "(-1856"
+# on one line and "1909)" on the next.
+_RANGE = re.compile(r"(?<![\w#:])\d+(?:-\d+)+(?![\w\"])")
+
+
 def _markdown(path: Path) -> str:
     if not path.is_file():
         return ""
-    # The content is ours, from the repository, so HTML in it is allowed.
-    return markdown.markdown(path.read_text(encoding="utf-8"),
+    # The content is ours, so HTML in it is allowed.
+    html = markdown.markdown(path.read_text(encoding="utf-8"),
                              extensions=["extra", "sane_lists"])
+    return _RANGE.sub(lambda m: f'<span class="nowrap">{m.group()}</span>', html)
 
 
 def _question(path: Path, n: int, raw) -> Question:
