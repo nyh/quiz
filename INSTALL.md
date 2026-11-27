@@ -14,7 +14,8 @@ certificate is needed: the site lives on that host, at `/quiz`.
 
 | what | where |
 |---|---|
-| the code and the content | `~/quiz`, a git clone plus a venv |
+| the code | `~/quiz`, a git clone plus a venv |
+| the course | `~/quiz/course`, uploaded from your own computer (not in git) |
 | the config | `/etc/quiz/config.toml` |
 | the database, the secret key | `/var/lib/quiz` |
 | the service | gunicorn on `127.0.0.1:8097` |
@@ -30,7 +31,7 @@ python3.12 -m venv .venv
 sudo mkdir -p /etc/quiz /var/lib/quiz
 sudo chown $USER: /etc/quiz /var/lib/quiz
 .venv/bin/quiz --config /etc/quiz/config.toml init \
-    --state-dir /var/lib/quiz --content-dir ~/quiz/content
+    --state-dir /var/lib/quiz --content-dir ~/quiz/course
 ```
 
 Then edit `/etc/quiz/config.toml`:
@@ -45,6 +46,19 @@ enabled       = true
 client_id     = "....apps.googleusercontent.com"
 client_secret = "..."
 ```
+
+The course itself (the chapters, sections, learning material and questions)
+is not in this repository; `content/` here is only a small example. Copy it
+from your own computer, where it is in `~/quiz/course`, leaving out the tools
+that made it:
+
+```sh
+# on your computer, with SERVER the server's ssh name:
+rsync -a --delete --exclude _tools ~/quiz/course/ SERVER:quiz/course/
+```
+
+Then, on the server, `.venv/bin/quiz --config /etc/quiz/config.toml check`
+lists the course, or says what is wrong with it.
 
 The path in `base_url` is where the site lives on the host; the application
 takes its links from it. `behind_proxy = true` makes it believe Apache about
@@ -112,8 +126,9 @@ cd ~/quiz && git pull
 sudo systemctl restart quiz         # only needed if the code changed
 ```
 
-Changes to the content alone show up without a restart: the site notices the
-changed files at the next page load. A restart loses nothing; quizzes in
+A changed course: the same `rsync` as in step 1, from your computer. Changes
+to the course alone show up without a restart: the site notices the changed
+files at the next page load. A restart loses nothing; quizzes in
 progress and sign-ins survive it.
 
 
