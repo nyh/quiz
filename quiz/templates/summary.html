@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crumbs with context %}
+{% block title %}{{ level.title }}: {{ level.summary_title }}{% endblock %}
+{% block body %}
+{{ crumbs(trail + [level]) }}
+<h1>{{ level.summary_title }}</h1>
+<p class="lead">{{ course.number(level.key) }} {{ level.title }}</p>
+<article class="learn summary" dir="auto">
+{{ level.summary_html|media }}
+</article>
+<div class="actions">
+  <a class="button secondary" href="{{ url_for('level', key=level.key) }}">חזרה ל{{ level.title }}</a>
+</div>
+{% endblock %}

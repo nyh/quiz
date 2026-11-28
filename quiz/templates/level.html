@@ -21,6 +21,9 @@
 <p class="total">{% if level.path %}בפרק כולו:{% else %}בכל הקורס:{% endif %} {{ score_badge(total) }}</p>
 {% endif %}
 {% if level.intro_html %}<div class="intro" dir="auto">{{ level.intro_html|media }}</div>{% endif %}
+{% if level.summary_html %}
+<div class="actions"><a class="button" href="{{ url_for('summary', key=level.key) }}">{{ level.summary_title }}</a></div>
+{% endif %}
 {% if level.children %}
 <ol class="tree">
 {% for c in level.children %}

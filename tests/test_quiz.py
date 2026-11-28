@@ -264,3 +264,20 @@ def test_total_at_the_top_of_a_level(client):
     assert 'בכל הקורס:' in html and '1/4 · 25%' in html
     html = client.get('/c/numbers').get_data(as_text=True)
     assert 'בפרק כולו:' in html and '1/3 · 33%' in html
+
+
+def test_level_summary(client, cfg):
+    # Without a summary: no button, no page.
+    assert 'href="/summary/' not in client.get('/c/numbers').get_data(as_text=True)
+    assert client.get('/summary/numbers').status_code == 404
+    d = cfg.content_dir / '01-numbers'
+    (d / 'summary.md').write_text('<table><tr><td>חיבור</td><td>2+2</td></tr></table>\n', encoding='utf-8')
+    (d / 'summary.toml').write_text('title = "הסיכום של התלמיד"\n', encoding='utf-8')
+    import os
+    os.utime(d / 'summary.md', ns=(1, 1))
+    html = client.get('/c/numbers').get_data(as_text=True)
+    assert 'href="/summary/numbers">הסיכום של התלמיד</a>' in html
+    html = client.get('/summary/numbers').get_data(as_text=True)
+    assert '<td>חיבור</td>' in html and 'href="/c/numbers">' in html
+    # The two files are the level's own, not sections.
+    assert client.get('/s/numbers/summary').status_code == 404

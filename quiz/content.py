@@ -39,6 +39,10 @@ Write a formula in backticks, `10 - 3`, in a question, an answer or an
 explanation, and in the learning material too: on a right-to-left page it then
 reads left to right, instead of being shown as 3 - 10.
 
+A level may also have a summary of all of it, in ``summary.md``, with the
+title of the button that leads to it in ``summary.toml`` (``title = "..."``;
+"סיכום" if there is none).
+
 Images go in a directory whose name starts with an underscore, such as
 ``_media/``, which is otherwise ignored; Markdown refers to them relative to
 its own file: ``![](_media/rifle.png)``. A picture is as wide as the text, or,
@@ -116,6 +120,8 @@ class Level:
     title: str
     intro_html: str
     children: tuple[Level | Section, ...]
+    summary_title: str = ""         # its summary's button, if it has one
+    summary_html: str = ""
 
     @property
     def key(self) -> str:
@@ -301,12 +307,16 @@ def _section(parent: tuple[str, ...], path: Path, root: Path) -> Section:
                    _markdown(path.with_suffix(".md"), root), questions)
 
 
+# A level's own files, beside its levels and sections.
+LEVEL_FILES = ("index.toml", "index.md", "summary.toml", "summary.md")
+
+
 def _level(path: Path, ids: tuple[str, ...], root: Path) -> Level:
     raw = _toml(path / "index.toml", {"title"})
     title = _text(path / "index.toml", raw, "title")
     children: list[Level | Section] = []
     for p in sorted(path.iterdir(), key=_order):
-        if p.name.startswith((".", "_")) or p.name in ("index.toml", "index.md"):
+        if p.name.startswith((".", "_")) or p.name in LEVEL_FILES:
             continue
         if p.is_dir():
             children.append(_level(p, (*ids, _ident(p)), root))
@@ -322,7 +332,13 @@ def _level(path: Path, ids: tuple[str, ...], root: Path) -> Level:
     dup = {n for n in names if names.count(n) > 1}
     if dup:
         raise ContentError(f"{path}: two entries named {', '.join(sorted(dup))}")
-    return Level(ids, title, _markdown(path / "index.md", root), tuple(children))
+    summary_title = ""
+    if (path / "summary.md").is_file():
+        summary_title = "סיכום"
+        if (path / "summary.toml").is_file():
+            summary_title = _text(path / "summary.toml", _toml(path / "summary.toml", {"title"}), "title")
+    return Level(ids, title, _markdown(path / "index.md", root), tuple(children),
+                 summary_title, _markdown(path / "summary.md", root))
 
 
 def load(root: Path) -> Course:

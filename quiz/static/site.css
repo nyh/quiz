@@ -204,3 +204,10 @@ h1 .num { color: var(--muted); font-weight: normal; }
 /* The level's own total, under its title. */
 .total { margin: -.25rem 0 1rem; color: var(--muted); }
 .total .score { font-size: 1rem; }
+
+/* A level's summary: tables, which scroll sideways on a narrow screen. */
+.learn .table-wrap { overflow-x: auto; margin: .75rem 0 1.25rem; }
+.learn table.summary { width: 100%; font-size: .95rem; }
+.learn table.summary th { background: var(--bg); text-align: start; }
+.learn table.summary td, .learn table.summary th { vertical-align: top; text-align: start; }
+.learn.summary h2 { margin-top: 1.5rem; }

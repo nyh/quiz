@@ -105,6 +105,7 @@ def main(argv: list[str] | None = None) -> None:
     args = p.parse_args(argv)
     try:
         args.fn(args)
+        sys.stdout.flush()          # here, not at exit, where it cannot be caught
     except BrokenPipeError:
         # The output went to a pipe that closed early, as `quiz check | head`
         # does: not an error. Point stdout at nothing, so that Python's own
