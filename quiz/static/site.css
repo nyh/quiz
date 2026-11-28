@@ -211,3 +211,4 @@ h1 .num { color: var(--muted); font-weight: normal; }
 .learn table.summary th { background: var(--bg); text-align: start; }
 .learn table.summary td, .learn table.summary th { vertical-align: top; text-align: start; }
 .learn.summary h2 { margin-top: 1.5rem; }
+.learn table.summary tr.group th { background: var(--line); text-align: start; font-size: 1rem; }
