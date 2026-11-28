@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crumbs with context %}
+{% block title %}{{ level.title }}: {{ title }}{% endblock %}
+{% block body %}
+{{ crumbs(trail + ([level] if level.path else [])) }}
+<h1>{{ title }}</h1>
+<p class="lead">{{ course.number(level.key) }} {{ level.title }}</p>
+{# A strip of all the years, to jump to one. #}
+<nav class="years">
+  {% for year, _ in years %}<a href="#y{{ year }}">{{ year if year > 0 else (-year)|string + ' לפנה"ס' }}</a>{% endfor %}
+</nav>
+<ol class="timeline">
+  {% for year, events in years %}
+  <li class="year" id="y{{ year }}">
+    <h2>{{ year if year > 0 else (-year)|string + ' לפנה"ס' }}</h2>
+    {% for e in events %}
+    <article class="event">
+      <p class="when">{{ e.when }}</p>
+      <h3>{{ e.title }}</h3>
+      {% if e.html %}<div class="text" dir="auto">{{ e.html|media }}</div>{% endif %}
+      {% if e.link %}{% set item = course.item(e.link) %}
+      <p class="more"><a href="{{ url_for('section' if item.questions is defined else 'level', key=e.link) }}">ללמוד עוד: {{ item.title }}</a></p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </li>
+  {% endfor %}
+</ol>
+<div class="actions">
+  <a class="button secondary" href="{{ url_for('level', key=level.key) if level.path else url_for('home') }}">חזרה ל{{ level.title }}</a>
+</div>
+{% endblock %}

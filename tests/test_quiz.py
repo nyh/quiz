@@ -313,3 +313,19 @@ def test_a_question_about_an_image(client, cfg):
     # Check that an SVG is served, as an image.
     r = client.get('/media/01-numbers/_media/m.svg')
     assert r.status_code == 200 and r.mimetype == 'image/svg+xml'
+
+
+def test_timeline(client, cfg):
+    (cfg.content_dir / '01-numbers' / 'timeline.toml').write_text(
+        '[[events]]\ndate = "1967-06-05"\ntitle = "ששת הימים"\nlink = "adding"\n',
+        encoding='utf-8')
+    # Check that the button is on the level of the timeline and above it.
+    assert 'href="/timeline/numbers"' in client.get('/c/numbers').get_data(as_text=True)
+    assert 'href="/timeline/"' in client.get('/').get_data(as_text=True)
+    assert '/timeline/' not in client.get('/c/world').get_data(as_text=True)
+    html = client.get('/timeline/numbers').get_data(as_text=True)
+    assert '5 ביוני 1967' in html and 'ששת הימים' in html
+    assert 'href="/s/numbers/adding"' in html
+    assert client.get('/timeline/').status_code == 200
+    # Check that a level without events below it has no timeline.
+    assert client.get('/timeline/world').status_code == 404

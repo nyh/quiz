@@ -269,6 +269,23 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
         return render_template("summary.html", course=c, level=lv, trail=c.trail(lv),
                                title=found[1], html=found[2])
 
+    @app.get("/timeline/", defaults={"key": ""})
+    @app.get("/timeline/<path:key>")
+    @students_only
+    def timeline(key: str):
+        c = course()
+        lv = c.level(key)
+        events = c.timeline(lv) if lv is not None else []
+        if not events:
+            abort(404)
+        years = []                          # [(year, [events])], in order
+        for e in events:
+            if not years or years[-1][0] != e.year:
+                years.append((e.year, []))
+            years[-1][1].append(e)
+        return render_template("timeline.html", course=c, level=lv, trail=c.trail(lv),
+                               title=c.timeline_title(lv), years=years)
+
     @app.get("/c/<path:key>")
     @students_only
     def level(key: str):

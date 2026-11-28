@@ -169,3 +169,54 @@ def test_bad_question_image(tmp_path, image, message):
                                  f'wrong = ["b"]\nimage = "{image}"\n')
     with pytest.raises(content.ContentError, match=message):
         content.load(tmp_path)
+
+
+def test_timelines_gather_the_events_below(tmp_path):
+    write(tmp_path, 'index.toml', 'title = "x"\n')
+    write(tmp_path, '01-a/index.toml', 'title = "x"\n')
+    write(tmp_path, '01-a/01-s.toml', 'title = "x"\n')
+    write(tmp_path, '01-a/timeline.toml', '''\
+        [[events]]
+        date = "1967-06-05"
+        end = "1967-06-10"
+        title = "six days"
+        text = "**six**"
+        link = "s"
+        [[events]]
+        date = "-586"
+        title = "destruction"
+    ''')
+    write(tmp_path, 'timeline.toml', '''\
+        title = "my timeline"
+        [[events]]
+        date = "1948-05"
+        title = "state"
+        link = "/a"
+    ''')
+    c = content.load(tmp_path)
+    # Check that a level's timeline has the events of the levels below it, by date.
+    assert [e.title for e in c.timeline(c.root)] == ['destruction', 'state', 'six days']
+    assert [e.title for e in c.timeline(c.level('a'))] == ['destruction', 'six days']
+    # Check the links: from the level of the timeline, or from the top.
+    assert [e.link for e in c.timeline(c.root)] == ['', 'a', 'a/s']
+    # Check how dates are written (a range of days isolated left to right).
+    assert [e.when for e in c.timeline(c.root)] == [
+        '586 לפנה"ס', 'מאי 1948', '⁦5–10⁩ ביוני 1967']
+    assert c.timeline(c.root)[2].html == '<p><strong>six</strong></p>'
+    assert c.timeline_title(c.root) == 'my timeline'
+    assert c.timeline_title(c.level('a')) == 'ציר זמן'
+    # Check that timeline.toml is not taken for a section.
+    assert [s.key for s in c.sections()] == ['a/s']
+
+
+@pytest.mark.parametrize('event, message', [
+    ('date = "1967-6"\ntitle = "x"', 'a date is written like'),
+    ('date = "1967-06"\nend = "1966"\ntitle = "x"', 'ends before it begins'),
+    ('date = "1967"\ntitle = "x"\nlink = "none"', 'no section or level none'),
+    ('date = "1967"\ntitle = "x"\nwhen = "x"', 'unknown keys'),
+])
+def test_bad_timeline(tmp_path, event, message):
+    write(tmp_path, 'index.toml', 'title = "x"\n')
+    write(tmp_path, 'timeline.toml', f'[[events]]\n{event}\n')
+    with pytest.raises(content.ContentError, match=message):
+        content.load(tmp_path)

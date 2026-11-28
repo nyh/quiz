@@ -45,6 +45,20 @@ page: ``summary.md``, and others as ``summary-<name>.md``, each with the
 title of its button in the .toml of the same name (``title = "..."``;
 "סיכום" if there is none).
 
+A level may also have a timeline, ``timeline.toml``, behind a button "ציר
+זמן" on its page and on the pages of the levels above it, whose timelines
+gather all the events below them::
+
+    title = "optional: the button's title"
+
+    [[events]]
+    date  = "1967-06-05"        # or "1967-06", "1967", "-586" (before the era)
+    end   = "1967-06-10"        # optional
+    title = "מלחמת ששת הימים"
+    text  = "Markdown: what to know about it"
+    link  = "six-day-war"       # optional: a section or level, from this level
+                                # (or from the top: "/history/six-day-war")
+
 Images go in a directory whose name starts with an underscore, such as
 ``_media/``, which is otherwise ignored; Markdown refers to them relative to
 its own file: ``![](_media/rifle.png)``. A picture is as wide as the text, or,
@@ -117,6 +131,47 @@ class Section:
         return None
 
 
+MONTHS = ("ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט",
+          "ספטמבר", "אוקטובר", "נובמבר", "דצמבר")
+
+
+@dataclass(frozen=True)
+class Event:
+    """An event in a level's timeline."""
+    start: tuple[int, int, int]     # (year, month, day); 0 for an unknown part
+    end: tuple[int, int, int] | None
+    title: str
+    html: str
+    link: str = ""                  # the key of a section or a level
+
+    @property
+    def year(self) -> int:
+        return self.start[0]
+
+    @property
+    def when(self) -> str:
+        """In Hebrew: 14 במאי 1948, 5–10 ביוני 1967, 586 לפנה"ס..."""
+        a, b = self.start, self.end
+        if b is None or b == a:
+            return _date(a)
+        if a[0] == b[0] and a[1] == b[1] and a[2] and b[2]:
+            # (isolated left to right, or right-to-left text shows 18–9)
+            return f"\u2066{a[2]}–{b[2]}\u2069 ב{MONTHS[a[1] - 1]} {_year(a[0])}"
+        return f"{_date(a, a[0] != b[0])} – {_date(b)}"
+
+
+def _year(y: int) -> str:
+    return f'{-y} לפנה"ס' if y < 0 else str(y)
+
+
+def _date(d: tuple[int, int, int], year: bool = True) -> str:
+    y, m, day = d
+    out = (f"{day} ב{MONTHS[m - 1]}" if day else MONTHS[m - 1]) if m else ""
+    if year:
+        out = f"{out} {_year(y)}".strip()
+    return out
+
+
 @dataclass(frozen=True)
 class Level:
     """A directory: the course itself, a chapter, a sub-chapter..."""
@@ -127,6 +182,8 @@ class Level:
     # Summaries of the whole level, each behind a button: (name, button, html);
     # name is "" for summary.md, "x" for summary-x.md.
     summaries: tuple[tuple[str, str, str], ...] = ()
+    timeline: tuple[Event, ...] = ()        # its own events, without those below it
+    timeline_title: str = ""
 
     def summary(self, name: str) -> tuple[str, str, str] | None:
         return next((s for s in self.summaries if s[0] == name), None)
@@ -145,6 +202,11 @@ class Course:
         self._numbers: dict[str, str] = {}      # key -> "1.2.3"
         self._counts: dict[str, int] = {}       # level key -> sections in it
         self._index(root, "")
+        for lv in self._levels.values():
+            for e in lv.timeline:
+                if e.link and self.item(e.link) is None:
+                    raise ContentError(f"timeline of {lv.key or 'the course'}: "
+                                       f"{e.title}: no section or level {e.link}")
 
     def _index(self, level: Level, number: str) -> int:
         self._levels[level.key] = level
@@ -177,6 +239,20 @@ class Course:
 
     def section(self, key: str) -> Section | None:
         return self._sections.get(key)
+
+    def item(self, key: str) -> Section | Level | None:
+        return self._sections.get(key) or self._levels.get(key)
+
+    def timeline(self, level: Level) -> list[Event]:
+        """The events of a level's timeline and of all those below it, in
+        order of time (events of the same time, in the order written)."""
+        prefix = level.key + "/" if level.key else ""
+        events = [e for k, lv in self._levels.items()
+                  if k == level.key or k.startswith(prefix) for e in lv.timeline]
+        return sorted(events, key=lambda e: e.start)
+
+    def timeline_title(self, level: Level) -> str:
+        return level.timeline_title or "ציר זמן"
 
     def sections(self) -> list[Section]:
         return list(self._sections.values())
@@ -269,12 +345,14 @@ def _images(html: str, path: Path, root: Path) -> str:
     return _IMG.sub(one, html)
 
 
-def _markdown(path: Path, root: Path) -> str:
-    if not path.is_file():
-        return ""
+def _markdown(path: Path, root: Path, text: str | None = None) -> str:
+    """The Markdown file at path, or text, written in it, as HTML."""
+    if text is None:
+        if not path.is_file():
+            return ""
+        text = path.read_text(encoding="utf-8")
     # The content is ours, so HTML in it is allowed.
-    html = markdown.markdown(path.read_text(encoding="utf-8"),
-                             extensions=["extra", "sane_lists"])
+    html = markdown.markdown(text, extensions=["extra", "sane_lists"])
     html = _images(html, path, root)
     return _RANGE.sub(lambda m: f'<span class="nowrap">{m.group()}</span>', html)
 
@@ -328,7 +406,40 @@ def _section(parent: tuple[str, ...], path: Path, root: Path) -> Section:
 
 
 # A level's own files, beside its levels and sections.
-LEVEL_FILES = ("index.toml", "index.md")
+LEVEL_FILES = ("index.toml", "index.md", "timeline.toml")
+_DATE = re.compile(r"(-?\d{1,4})(?:-(\d\d)(?:-(\d\d))?)?")
+
+
+def _parse_date(where: str, value) -> tuple[int, int, int]:
+    m = _DATE.fullmatch(value) if isinstance(value, str) else None
+    y, mo, d = (int(g) if g else 0 for g in m.groups()) if m else (0, 0, 0)
+    if not m or not y or mo > 12 or d > 31 or (d and not mo):
+        raise ContentError(f"{where}: a date is written like 1967-06-05, 1967-06, 1967 or -586")
+    return (y, mo, d)
+
+
+def _timeline(path: Path, ids: tuple[str, ...], root: Path) -> tuple[tuple[Event, ...], str]:
+    if not path.is_file():
+        return (), ""
+    raw = _toml(path, {"title", "events"})
+    events = raw.get("events", [])
+    if not isinstance(events, list) or not all(isinstance(e, dict) for e in events):
+        raise ContentError(f"{path}: events must be written as [[events]]")
+    out = []
+    for n, e in enumerate(events, 1):
+        where = f"{path}: event {n}"
+        unknown = set(e) - {"date", "end", "title", "text", "link"}
+        if unknown:
+            raise ContentError(f"{where}: unknown keys: {', '.join(sorted(unknown))}")
+        start = _parse_date(where, e.get("date"))
+        end = _parse_date(where, e["end"]) if "end" in e else None
+        if end is not None and end < start:
+            raise ContentError(f"{where}: it ends before it begins")
+        link = _text(Path(where), e, "link", required=False)
+        out.append(Event(start, end, _text(Path(where), e, "title"),
+                         _markdown(path, root, _text(Path(where), e, "text", required=False)),
+                         link[1:] if link.startswith("/") else "/".join((*ids, link)) if link else ""))
+    return tuple(out), _text(path, raw, "title", required=False)
 SUMMARY = re.compile(r"summary(?:-([a-z0-9]+(?:-[a-z0-9]+)*))?\.(?:md|toml)")
 
 
@@ -363,7 +474,7 @@ def _level(path: Path, ids: tuple[str, ...], root: Path) -> Level:
             label = _text(toml, _toml(toml, {"title"}), "title")
         summaries.append((m.group(1) or "", label, _markdown(md, root)))
     return Level(ids, title, _markdown(path / "index.md", root), tuple(children),
-                 tuple(summaries))
+                 tuple(summaries), *_timeline(path / "timeline.toml", ids, root))
 
 
 def load(root: Path) -> Course:

@@ -221,3 +221,22 @@ a.question-image { display: block; flex: 0 1 auto; max-width: 48%; }
 a.question-image img { display: block; max-height: 78vh; max-width: 100%; height: auto; }
 .all-questions a.question-image, .mistakes a.question-image { max-width: 100%; }
 a.question-image.small img { max-height: 22rem; }
+
+/* A timeline: the years down a line on the right, each with its events. */
+nav.years { display: flex; flex-wrap: wrap; gap: .3rem .5rem; margin: 0 0 1.2rem; font-size: .9rem; }
+nav.years a { padding: .1rem .45rem; border: 1px solid var(--line); border-radius: 1rem;
+  background: var(--card); text-decoration: none; }
+ol.timeline { list-style: none; margin: 0; padding: 0 1.4rem 0 0;
+  border-inline-start: 3px solid var(--accent); }
+ol.timeline > li.year { position: relative; margin: 0 0 1.4rem; scroll-margin-top: 1rem; }
+ol.timeline h2 { margin: 0 0 .5rem; font-size: 1.35rem; color: var(--accent); }
+ol.timeline h2::before { content: ""; position: absolute; inset-inline-start: calc(-1.4rem - 9px);
+  top: .45rem; width: 15px; height: 15px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 3px var(--bg); }
+.event { background: var(--card); border: 1px solid var(--line); border-radius: .5rem;
+  padding: .7rem .9rem; margin: 0 0 .7rem; }
+.event .when { margin: 0; color: var(--muted); font-size: .9rem; }
+.event h3 { margin: .1rem 0 .4rem; font-size: 1.1rem; }
+.event .text p { margin: .3rem 0; }
+.event .text ul { margin: .3rem 0; padding-inline-start: 1.2rem; }
+.event .more { margin: .4rem 0 0; font-size: .9rem; }

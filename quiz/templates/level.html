@@ -21,11 +21,15 @@
 <p class="total">{% if level.path %}בפרק כולו:{% else %}בכל הקורס:{% endif %} {{ score_badge(total) }}</p>
 {% endif %}
 {% if level.intro_html %}<div class="intro" dir="auto">{{ level.intro_html|media }}</div>{% endif %}
-{% if level.summaries %}
+{% set has_timeline = course.timeline(level) %}
+{% if level.summaries or has_timeline %}
 <div class="actions">
   {% for name, label, _ in level.summaries %}
   <a class="button" href="{{ url_for('summary', key=level.key, s=name or None) }}">{{ label }}</a>
   {% endfor %}
+  {% if has_timeline %}
+  <a class="button" href="{{ url_for('timeline', key=level.key) }}">{{ course.timeline_title(level) }}</a>
+  {% endif %}
 </div>
 {% endif %}
 {% if level.children %}
