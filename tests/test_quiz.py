@@ -281,3 +281,12 @@ def test_level_summary(client, cfg):
     assert '<td>חיבור</td>' in html and 'href="/c/numbers">' in html
     # The two files are the level's own, not sections.
     assert client.get('/s/numbers/summary').status_code == 404
+    # A second one, beside the first.
+    (d / 'summary-full.md').write_text('**הכול**\n', encoding='utf-8')
+    (d / 'summary-full.toml').write_text('title = "סיכום כולל"\n', encoding='utf-8')
+    os.utime(d / 'summary-full.md', ns=(2, 2))
+    html = client.get('/c/numbers').get_data(as_text=True)
+    assert 'href="/summary/numbers">הסיכום של התלמיד</a>' in html
+    assert 'href="/summary/numbers?s=full">סיכום כולל</a>' in html
+    assert '<strong>הכול</strong>' in client.get('/summary/numbers?s=full').get_data(as_text=True)
+    assert client.get('/summary/numbers?s=nothing').status_code == 404

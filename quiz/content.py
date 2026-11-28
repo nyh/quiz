@@ -39,8 +39,9 @@ Write a formula in backticks, `10 - 3`, in a question, an answer or an
 explanation, and in the learning material too: on a right-to-left page it then
 reads left to right, instead of being shown as 3 - 10.
 
-A level may also have a summary of all of it, in ``summary.md``, with the
-title of the button that leads to it in ``summary.toml`` (``title = "..."``;
+A level may also have summaries of all of it, each behind a button on its
+page: ``summary.md``, and others as ``summary-<name>.md``, each with the
+title of its button in the .toml of the same name (``title = "..."``;
 "סיכום" if there is none).
 
 Images go in a directory whose name starts with an underscore, such as
@@ -120,8 +121,12 @@ class Level:
     title: str
     intro_html: str
     children: tuple[Level | Section, ...]
-    summary_title: str = ""         # its summary's button, if it has one
-    summary_html: str = ""
+    # Summaries of the whole level, each behind a button: (name, button, html);
+    # name is "" for summary.md, "x" for summary-x.md.
+    summaries: tuple[tuple[str, str, str], ...] = ()
+
+    def summary(self, name: str) -> tuple[str, str, str] | None:
+        return next((s for s in self.summaries if s[0] == name), None)
 
     @property
     def key(self) -> str:
@@ -308,7 +313,8 @@ def _section(parent: tuple[str, ...], path: Path, root: Path) -> Section:
 
 
 # A level's own files, beside its levels and sections.
-LEVEL_FILES = ("index.toml", "index.md", "summary.toml", "summary.md")
+LEVEL_FILES = ("index.toml", "index.md")
+SUMMARY = re.compile(r"summary(?:-([a-z0-9]+(?:-[a-z0-9]+)*))?\.(?:md|toml)")
 
 
 def _level(path: Path, ids: tuple[str, ...], root: Path) -> Level:
@@ -316,7 +322,7 @@ def _level(path: Path, ids: tuple[str, ...], root: Path) -> Level:
     title = _text(path / "index.toml", raw, "title")
     children: list[Level | Section] = []
     for p in sorted(path.iterdir(), key=_order):
-        if p.name.startswith((".", "_")) or p.name in LEVEL_FILES:
+        if p.name.startswith((".", "_")) or p.name in LEVEL_FILES or SUMMARY.fullmatch(p.name):
             continue
         if p.is_dir():
             children.append(_level(p, (*ids, _ident(p)), root))
@@ -332,13 +338,17 @@ def _level(path: Path, ids: tuple[str, ...], root: Path) -> Level:
     dup = {n for n in names if names.count(n) > 1}
     if dup:
         raise ContentError(f"{path}: two entries named {', '.join(sorted(dup))}")
-    summary_title = ""
-    if (path / "summary.md").is_file():
-        summary_title = "סיכום"
-        if (path / "summary.toml").is_file():
-            summary_title = _text(path / "summary.toml", _toml(path / "summary.toml", {"title"}), "title")
+    summaries = []
+    for md in sorted(path.glob("summary*.md")):
+        m = SUMMARY.fullmatch(md.name)
+        if not m:
+            continue
+        label, toml = "סיכום", md.with_suffix(".toml")
+        if toml.is_file():
+            label = _text(toml, _toml(toml, {"title"}), "title")
+        summaries.append((m.group(1) or "", label, _markdown(md, root)))
     return Level(ids, title, _markdown(path / "index.md", root), tuple(children),
-                 summary_title, _markdown(path / "summary.md", root))
+                 tuple(summaries))
 
 
 def load(root: Path) -> Course:

@@ -4,7 +4,7 @@
 |--------------------|--------------------------------------------------------|
 | ``/``              | the course's top level: its parts                      |
 | ``/c/<path>``      | a level: the levels and sections in it, one deep       |
-| ``/summary/<path>`` | a level's summary, if it has one                      |
+| ``/summary/<path>`` | a level's summary (``?s=<name>`` for another one)     |
 | ``/s/<path>``      | a section: learn, or take the quiz; past scores        |
 | ``/learn/<path>``  | the section's learning material                        |
 | ``/start/<path>``  | POST: a new quiz on the section, from the beginning    |
@@ -262,10 +262,12 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
     @students_only
     def summary(key: str):
         lv = course().level(key)
-        if lv is None or not key or not lv.summary_html:
+        found = lv.summary(request.args.get("s", "")) if lv is not None and key else None
+        if found is None:
             abort(404)
         c = course()
-        return render_template("summary.html", course=c, level=lv, trail=c.trail(lv))
+        return render_template("summary.html", course=c, level=lv, trail=c.trail(lv),
+                               title=found[1], html=found[2])
 
     @app.get("/c/<path:key>")
     @students_only
