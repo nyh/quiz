@@ -132,3 +132,40 @@ def test_images_relative_to_their_file(tmp_path):
     write(tmp_path, '01-ch/01-a.md', '![](../../outside.png)\n')
     with pytest.raises(content.ContentError, match='outside the content directory'):
         content.load(tmp_path)
+
+
+def test_questions_about_images(tmp_path):
+    write(tmp_path, 'index.toml', 'title = "x"\n')
+    write(tmp_path, '01-a/index.toml', 'title = "x"\n')
+    write(tmp_path, '01-a/_media/one.svg', '<svg/>')
+    write(tmp_path, '01-a/_media/two.svg', '<svg/>')
+    write(tmp_path, '01-a/01-b.toml', '''\
+        title = "x"
+        [[questions]]
+        question = "איזה מקום?"
+        answer = "אחד"
+        wrong = ["שתיים"]
+        image = "_media/one.svg"
+        [[questions]]
+        question = "איזה מקום?"
+        answer = "שתיים"
+        wrong = ["אחד"]
+        image = "_media/two.svg"
+    ''')
+    q1, q2 = content.load(tmp_path).section('a/b').questions
+    # Check that the image is relative to the content directory.
+    assert (q1.image, q2.image) == ('01-a/_media/one.svg', '01-a/_media/two.svg')
+    # Check that the same text about different images is two questions.
+    assert q1.id != q2.id
+
+
+@pytest.mark.parametrize('image, message', [
+    ('_media/none.svg', 'no image'),
+    ('../../x.svg', 'outside the content directory'),
+])
+def test_bad_question_image(tmp_path, image, message):
+    write(tmp_path, 'index.toml', 'title = "x"\n')
+    write(tmp_path, '01-a.toml', 'title = "x"\n[[questions]]\nquestion = "q"\nanswer = "a"\n'
+                                 f'wrong = ["b"]\nimage = "{image}"\n')
+    with pytest.raises(content.ContentError, match=message):
+        content.load(tmp_path)

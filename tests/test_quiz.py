@@ -290,3 +290,26 @@ def test_level_summary(client, cfg):
     assert 'href="/summary/numbers?s=full">סיכום כולל</a>' in html
     assert '<strong>הכול</strong>' in client.get('/summary/numbers?s=full').get_data(as_text=True)
     assert client.get('/summary/numbers?s=nothing').status_code == 404
+
+
+def test_a_question_about_an_image(client, cfg):
+    d = cfg.content_dir / '01-numbers'
+    (d / '_media').mkdir()
+    (d / '_media' / 'm.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    (d / '03-map.toml').write_text(
+        'title = "מפה"\n[[questions]]\nquestion = "1 + 1?"\nanswer = "2"\n'
+        'wrong = ["3"]\nimage = "_media/m.svg"\n', encoding='utf-8')
+    src = 'src="/media/01-numbers/_media/m.svg"'
+    aid = start(client, 'numbers/map')
+    # Check that the image is shown with the question.
+    assert src in client.get(f'/a/{aid}').get_data(as_text=True)
+    q, pos = answer(client, aid, right=False)
+    # Check that it is shown with the right answer, and with the mistakes.
+    assert src in client.get(f'/a/{aid}/{pos}').get_data(as_text=True)
+    html = client.get(f'/a/{aid}').get_data(as_text=True)
+    assert 'הטעויות במבחן הזה' in html and src in html
+    # Check that it is shown among all the questions and answers.
+    assert src in client.get('/questions/numbers/map').get_data(as_text=True)
+    # Check that an SVG is served, as an image.
+    r = client.get('/media/01-numbers/_media/m.svg')
+    assert r.status_code == 200 and r.mimetype == 'image/svg+xml'

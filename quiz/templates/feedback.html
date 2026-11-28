@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ section.title }}: שאלה {{ ans.pos + 1 }}{% endblock %}
-{% from "_macros.html" import crumbs with context %}
+{% from "_macros.html" import crumbs, question_image with context %}
 {% block body %}
 {{ crumbs(trail, section) }}
 <p class="progress">שאלה {{ ans.pos + 1 }} מתוך {{ attempt.total }}
@@ -11,6 +11,9 @@
 {% else %}
 <p class="verdict wrong" role="status">✗ טעות. התשובה הנכונה: <bdi>{{ ans.answer|inline }}</bdi></p>
 {% endif %}
+<div class="question-body">
+{% if image %}{{ question_image(image) }}{% endif %}
+<div>
 <ul class="choices">
   {% for c in choices %}
   <li class="choice{% if c == ans.answer %} right{% elif c == ans.chosen %} wrong{% endif %}">
@@ -20,4 +23,6 @@
 {% if explain %}<p class="explain"><bdi>{{ explain|inline }}</bdi></p>{% endif %}
 <p><a class="button" href="{{ url_for('attempt', aid=attempt.id) }}" autofocus>
   {% if last %}לציון{% else %}לשאלה הבאה{% endif %}</a></p>
+</div>
+</div>
 {% endblock %}

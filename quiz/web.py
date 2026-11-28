@@ -50,7 +50,7 @@ log = logging.getLogger("quiz")
 STATIC_DIR = Path(__file__).parent / "static"
 
 # What /media/ serves from the content directory: pictures, nothing else.
-MEDIA_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+MEDIA_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 
 _TICKS = re.compile(r"`([^`]+)`")
 
@@ -361,7 +361,8 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
             answers = db.answers(conn(), aid)
             return render_template(
                 "result.html", section=s, trail=course().trail(s),
-                attempt=a, mistakes=[x for x in answers if not x.correct])
+                attempt=a, mistakes=[x for x in answers if not x.correct],
+                images={q.id: q.image for q in s.questions if q.image})
         if a.abandoned_at:
             return redirect(url_for("section", key=s.key))
         q = s.question(a.questions[a.answered])
@@ -409,7 +410,8 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
         return render_template(
             "feedback.html", section=s, attempt=a, ans=ans, choices=choices,
             trail=course().trail(s),
-            explain=q.explain if q else "", last=pos + 1 >= a.total)
+            explain=q.explain if q else "", image=q.image if q else "",
+            last=pos + 1 >= a.total)
 
     # ---------------------------------------------------------- signing in
 

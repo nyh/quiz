@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import quiz_buttons, crumbs with context %}
+{% from "_macros.html" import quiz_buttons, crumbs, question_image with context %}
 {% block title %}{{ section.title }}: שאלות ותשובות{% endblock %}
 {% block body %}
 {{ crumbs(trail, section) }}
@@ -9,6 +9,7 @@
 {% for q, choices in items %}
   <li>
     <p class="q"><bdi>{{ q.text|inline }}</bdi></p>
+    {% if q.image %}{{ question_image(q.image, small=True) }}{% endif %}
     <ul class="choices">
       {% for c in choices %}
       <li class="choice{% if c == q.answer %} right{% endif %}"><bdi>{{ c|inline }}</bdi>{% if c == q.answer %} <span class="mark">✓</span>{% endif %}</li>

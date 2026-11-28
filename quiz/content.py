@@ -34,6 +34,7 @@ A section's questions, in its ``.toml``::
     answer   = "the right answer"
     wrong    = ["a wrong answer", "another"]
     explain  = "optional: shown after answering"
+    image    = "optional: _media/where.svg, a picture the question asks about"
 
 Write a formula in backticks, `10 - 3`, in a question, an answer or an
 explanation, and in the learning material too: on a right-to-left page it then
@@ -49,8 +50,9 @@ Images go in a directory whose name starts with an underscore, such as
 its own file: ``![](_media/rifle.png)``. A picture is as wide as the text, or,
 with ``{: .right}`` or ``{: .left}`` after it, beside the text on that side.
 
-The choices are shown in a random order. A question is identified by its text,
-so fixing a typo in a question starts its history afresh, and that is all.
+The choices are shown in a random order. A question is identified by its text
+(and its image, if it has one), so fixing a typo in a question starts its
+history afresh, and that is all.
 """
 
 # Copyright (C) 2026 Nadav Har'El
@@ -84,6 +86,7 @@ class Question:
     answer: str
     wrong: tuple[str, ...]
     explain: str = ""
+    image: str = ""                 # relative to the content directory
 
     def choices(self, seed: str) -> list[str]:
         """All the answers, in an order fixed by ``seed`` (one per quiz), so a
@@ -276,11 +279,11 @@ def _markdown(path: Path, root: Path) -> str:
     return _RANGE.sub(lambda m: f'<span class="nowrap">{m.group()}</span>', html)
 
 
-def _question(path: Path, n: int, raw) -> Question:
+def _question(path: Path, n: int, raw, root: Path) -> Question:
     where = f"{path}: question {n}"
     if not isinstance(raw, dict):
         raise ContentError(f"{where}: must be a [[questions]] table")
-    unknown = set(raw) - {"question", "answer", "wrong", "explain"}
+    unknown = set(raw) - {"question", "answer", "wrong", "explain", "image"}
     if unknown:
         raise ContentError(f"{where}: unknown keys: {', '.join(sorted(unknown))}")
     text = _text(Path(where), raw, "question")
@@ -293,7 +296,19 @@ def _question(path: Path, n: int, raw) -> Question:
     if len({answer, *wrong}) != 1 + len(wrong):
         raise ContentError(f"{where}: the same answer appears twice")
     explain = _text(Path(where), raw, "explain", required=False)
-    return Question(question_id(text), text, answer, wrong, explain)
+    image = _text(Path(where), raw, "image", required=False)
+    if image:
+        # Relative to the .toml, like the images of the Markdown.
+        full = (path.parent / image).resolve()
+        try:
+            image = full.relative_to(root.resolve()).as_posix()
+        except ValueError:
+            raise ContentError(f"{where}: image {image} is outside the content directory")
+        if not full.is_file():
+            raise ContentError(f"{where}: no image {image}")
+    # Questions about different images may have the same text.
+    qid = question_id(f"{text}\n{image}" if image else text)
+    return Question(qid, text, answer, wrong, explain, image)
 
 
 def _section(parent: tuple[str, ...], path: Path, root: Path) -> Section:
@@ -302,7 +317,7 @@ def _section(parent: tuple[str, ...], path: Path, root: Path) -> Section:
     qs = raw.get("questions", [])
     if not isinstance(qs, list):
         raise ContentError(f"{path}: questions must be written as [[questions]]")
-    questions = tuple(_question(path, i, q) for i, q in enumerate(qs, 1))
+    questions = tuple(_question(path, i, q, root) for i, q in enumerate(qs, 1))
     seen: dict[str, int] = {}
     for i, q in enumerate(questions, 1):
         if q.id in seen:

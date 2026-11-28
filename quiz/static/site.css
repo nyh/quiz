@@ -212,3 +212,12 @@ h1 .num { color: var(--muted); font-weight: normal; }
 .learn table.summary td, .learn table.summary th { vertical-align: top; text-align: start; }
 .learn.summary h2 { margin-top: 1.5rem; }
 .learn table.summary tr.group th { background: var(--line); text-align: start; font-size: 1rem; }
+
+/* A question about a picture (a tall map): the picture beside the choices,
+   even on a phone, so that both fit on the screen; a click opens it full size. */
+.question-body:has(> a.question-image) { display: flex; gap: 1rem; align-items: flex-start; }
+.question-body > :not(a.question-image) { flex: 1 1 0; min-width: 0; }
+a.question-image { display: block; flex: 0 1 auto; max-width: 48%; }
+a.question-image img { display: block; max-height: 78vh; max-width: 100%; height: auto; }
+.all-questions a.question-image, .mistakes a.question-image { max-width: 100%; }
+a.question-image.small img { max-height: 22rem; }

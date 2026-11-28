@@ -23,3 +23,9 @@
   {% for lv in trail %} › <a href="{{ url_for('level', key=lv.key) }}">{{ lv.title }}</a>{% endfor %}
   {% if section %} › <a href="{{ url_for('section', key=section.key) }}">{{ section.title }}</a>{% endif %}</nav>
 {% endmacro %}
+
+{# The picture a question asks about (path relative to the content
+   directory); a click opens it full size. #}
+{% macro question_image(path, small=False) %}
+<a class="question-image{% if small %} small{% endif %}" href="{{ url_for('media', path=path) }}" target="_blank"><img src="{{ url_for('media', path=path) }}" alt="התמונה שהשאלה שואלת עליה"></a>
+{% endmacro %}

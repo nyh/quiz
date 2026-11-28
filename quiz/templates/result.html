@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import crumbs with context %}
+{% from "_macros.html" import crumbs, question_image with context %}
 {% block title %}{{ section.title }}: הציון{% endblock %}
 {% block body %}
 {{ crumbs(trail, section) }}
@@ -12,6 +12,7 @@
   {% for m in mistakes %}
   <li>
     <p class="q"><bdi>{{ m.question|inline }}</bdi></p>
+    {% if images.get(m.question_id) %}{{ question_image(images.get(m.question_id), small=True) }}{% endif %}
     <p class="wrong">התשובה שנבחרה: <bdi>{{ m.chosen|inline }}</bdi></p>
     <p class="right">התשובה הנכונה: <bdi>{{ m.answer|inline }}</bdi></p>
   </li>
