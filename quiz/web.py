@@ -27,6 +27,7 @@ working on the site on your own machine.
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import hashlib
 import logging
@@ -50,6 +51,33 @@ log = logging.getLogger("quiz")
 STATIC_DIR = Path(__file__).parent / "static"
 
 # What /media/ serves from the content directory: pictures, nothing else.
+# A review ("חזרה") asks again, in a random order, every question the student
+# ever answered in a section's quiz. It is an attempt like a section's, under
+# REVIEW, which is no section's key: so it changes no section's score (each
+# section's score is its latest quiz). Its questions are named
+# "section<TAB>question id", since questions of different sections may have
+# the same id.
+REVIEW = ""
+
+
+class Review(content.Section):
+    """All the course's questions, as one section, named "section\tid"."""
+
+    def question(self, qid: str) -> content.Question | None:
+        return self.by_id.get(qid)
+
+
+def review_of(c: content.Course) -> Review:
+    r = getattr(c, "_review", None)
+    if r is None:
+        qs = tuple(dataclasses.replace(q, id=f"{s.key}\t{q.id}")
+                   for s in c.sections() for q in s.questions)
+        r = Review(path=(), title="חזרה", learn_html="", questions=qs)
+        object.__setattr__(r, "by_id", {q.id: q for q in qs})
+        c._review = r                       # until the course is read again
+    return r
+
+
 MEDIA_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 
 _TICKS = re.compile(r"`([^`]+)`")
@@ -249,9 +277,12 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
 
         scores = {ch.key: score(c.sections_in(ch) if isinstance(ch, content.Level) else [ch])
                   for ch in level.children}
+        review = {} if level.path else {
+            "review_count": len(review_ids()),
+            "review_open": db.open_attempt(conn(), student(), REVIEW)}
         return render_template("level.html", course=c, level=level, scores=scores,
                                total=score(c.sections_in(level)),
-                               trail=c.trail(level) if level.path else [])
+                               trail=c.trail(level) if level.path else [], **review)
 
     @app.get("/")
     @students_only
@@ -346,13 +377,44 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
         # send_from_directory refuses paths that leave the directory.
         return send_from_directory(cfg.content_dir, path, max_age=86400)
 
+    # ---------------------------------------------------------- the review
+
+    def review_ids() -> list[str]:
+        """The questions of a new review: all those the student ever
+        answered in a section's quiz, which are still in the course."""
+        r = review_of(course())
+        ids = (f"{sec}\t{qid}" for sec, qid in
+               db.answered_questions(conn(), student(), REVIEW))
+        return [i for i in ids if r.question(i)]
+
+    @app.post("/review")
+    @students_only
+    def review_start():
+        check_csrf()
+        order = review_ids()
+        if not order:
+            return redirect(url_for("home"))
+        random.shuffle(order)
+        aid = db.start(conn(), student(), REVIEW, order)
+        log.info("%s started review %d of %d questions", student(), aid, len(order))
+        return redirect(url_for("attempt", aid=aid))
+
+    def quiz_page(s: content.Section, qid: str | None) -> dict:
+        """What a page of a quiz needs beyond its section: in a review, the
+        way out is to the top, and each question says where it is from."""
+        if s.key != REVIEW:
+            return {"review": False, "exit_url": url_for("section", key=s.key), "source": ""}
+        src = course().section(qid.split("\t", 1)[0]) if qid else None
+        return {"review": True, "exit_url": url_for("home"),
+                "source": f"{course().number(src.key)} {src.title}" if src else ""}
+
     # ---------------------------------------------------------- a quiz
 
     def my_attempt(aid: int) -> tuple[db.Attempt, content.Section]:
         a = db.get(conn(), aid)
         if a is None or a.student != student():
             abort(404)
-        s = course().section(a.section)
+        s = review_of(course()) if a.section == REVIEW else course().section(a.section)
         if s is None:
             abort(404)
         return a, s
@@ -379,13 +441,14 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
             return render_template(
                 "result.html", section=s, trail=course().trail(s),
                 attempt=a, mistakes=[x for x in answers if not x.correct],
-                images={q.id: q.image for q in s.questions if q.image})
+                images={q.id: q.image for q in s.questions if q.image},
+                **quiz_page(s, None))
         if a.abandoned_at:
-            return redirect(url_for("section", key=s.key))
+            return redirect(quiz_page(s, None)["exit_url"])
         q = s.question(a.questions[a.answered])
         return render_template("question.html", section=s, attempt=a, question=q,
                                trail=course().trail(s),
-                               choices=q.choices(a.seed))
+                               choices=q.choices(a.seed), **quiz_page(s, q.id))
 
     @app.post("/a/<int:aid>")
     @students_only
@@ -428,7 +491,7 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
             "feedback.html", section=s, attempt=a, ans=ans, choices=choices,
             trail=course().trail(s),
             explain=q.explain if q else "", image=q.image if q else "",
-            last=pos + 1 >= a.total)
+            last=pos + 1 >= a.total, **quiz_page(s, ans.question_id))
 
     # ---------------------------------------------------------- signing in
 

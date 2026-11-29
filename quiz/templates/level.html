@@ -20,6 +20,24 @@
 {% if total[1] and total[2] %}
 <p class="total">{% if level.path %}בפרק כולו:{% else %}בכל הקורס:{% endif %} {{ score_badge(total) }}</p>
 {% endif %}
+{% if review_count or review_open %}
+{# The review: every question answered so far, again. #}
+<div class="actions review">
+  {% if review_open %}
+  <a class="button" href="{{ url_for('attempt', aid=review_open.id) }}">להמשיך בחזרה
+    <span class="sub">(שאלה {{ review_open.answered + 1 }} מתוך {{ review_open.total }})</span></a>
+  <form class="inline" method="post" action="{{ url_for('review_start') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="secondary" type="submit">חזרה חדשה</button>
+  </form>
+  {% else %}
+  <form class="inline" method="post" action="{{ url_for('review_start') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button type="submit">חזרה <span class="sub">({{ review_count }} השאלות שכבר נשאלו, בסדר אקראי)</span></button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
 {% if level.intro_html %}<div class="intro" dir="auto">{{ level.intro_html|media }}</div>{% endif %}
 {% set has_timeline = course.timeline(level) %}
 {% if level.summaries or has_timeline %}

@@ -177,6 +177,17 @@ def latest(conn: sqlite3.Connection, student: str) -> dict[str, Attempt]:
     return {r["section"]: _attempt(r) for r in rows}
 
 
+def answered_questions(conn: sqlite3.Connection, student: str,
+                       except_section: str) -> list[tuple[str, str]]:
+    """Every question the student ever answered, as (section, question id),
+    in the attempts of all sections but one."""
+    rows = conn.execute(
+        "SELECT DISTINCT a.section, n.question_id FROM answers n"
+        " JOIN attempts a ON a.id = n.attempt_id"
+        " WHERE a.student = ? AND a.section != ?", (student, except_section))
+    return [(r["section"], r["question_id"]) for r in rows]
+
+
 def answers(conn: sqlite3.Connection, attempt_id: int) -> list[Answer]:
     rows = conn.execute(
         "SELECT * FROM answers WHERE attempt_id = ? ORDER BY pos", (attempt_id,))

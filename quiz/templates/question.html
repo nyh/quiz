@@ -2,9 +2,10 @@
 {% block title %}{{ section.title }}: שאלה {{ attempt.answered + 1 }}{% endblock %}
 {% from "_macros.html" import crumbs, question_image with context %}
 {% block body %}
-{{ crumbs(trail, section) }}
+{{ crumbs(trail, None if review else section) }}
 <p class="progress">שאלה {{ attempt.answered + 1 }} מתוך {{ attempt.total }}
-  · <a href="{{ url_for('section', key=section.key) }}">יציאה מהמבחן</a> (אפשר להמשיך אחר כך)</p>
+  · <a href="{{ exit_url }}">{% if review %}יציאה מהחזרה{% else %}יציאה מהמבחן{% endif %}</a> (אפשר להמשיך אחר כך)</p>
+{% if source %}<p class="source">מתוך: {{ source }}</p>{% endif %}
 <h1 class="question"><bdi>{{ question.text|inline }}</bdi></h1>
 <div class="question-body">
 {% if question.image %}{{ question_image(question.image) }}{% endif %}

@@ -6,7 +6,7 @@ import re
 
 from conftest import csrf
 
-from quiz import db
+from quiz import content, db
 
 
 def start(client, key='numbers/adding'):
@@ -329,3 +329,48 @@ def test_timeline(client, cfg):
     assert client.get('/timeline/').status_code == 200
     # Check that a level without events below it has no timeline.
     assert client.get('/timeline/world').status_code == 404
+
+
+def test_review_of_answered_questions(client, cfg):
+    # Check that before any answer there is no review.
+    assert 'action="/review"' not in client.get('/').get_data(as_text=True)
+    aid = start(client)
+    asked = {answer(client, aid, right=True)[0], answer(client, aid, right=False)[0]}
+    score = re.search(r'\d+/\d+ · \d+%', client.get('/c/numbers').get_data(as_text=True)).group()
+    home = client.get('/').get_data(as_text=True)
+    assert '2 השאלות שכבר נשאלו' in home
+    r = client.post('/review', data={'csrf': csrf(client, '/')})
+    rid = int(re.search(r'/a/(\d+)$', r.headers['Location']).group(1))
+    html = client.get(f'/a/{rid}').get_data(as_text=True)
+    # Check that the review says where each question is from, and leads out to the top.
+    assert 'שאלה 1 מתוך 2' in html and 'מתוך: 1.1 חיבור' in html
+    assert '<a href="/">יציאה מהחזרה</a>' in html
+    reviewed = {answer(client, rid, right=False)[0]}
+    # Check that the review changed no section's score.
+    assert score in client.get('/c/numbers').get_data(as_text=True)
+    # Check that a review left in the middle can be continued.
+    home = client.get('/').get_data(as_text=True)
+    assert 'להמשיך בחזרה' in home and 'שאלה 2 מתוך 2' in home and f'/a/{rid}' in home
+    reviewed.add(answer(client, rid, right=True)[0])
+    # Check that it asked again exactly the questions answered before.
+    assert reviewed == asked
+    html = client.get(f'/a/{rid}').get_data(as_text=True)
+    assert 'הציון: 1 מתוך 2' in html and 'הטעויות בחזרה הזאת' in html
+    assert 'חזרה חדשה' in html and 'חזרה לסעיף' not in html
+    assert score in client.get('/c/numbers').get_data(as_text=True)
+
+
+def test_review_tells_apart_questions_of_two_sections(client, cfg):
+    (cfg.content_dir / '01-numbers' / '02-again.toml').write_text(
+        'title = "שוב"\n[[questions]]\nquestion = "2 + 2?"\nanswer = "4"\nwrong = ["8"]\n',
+        encoding='utf-8')
+    for key in ('numbers/adding', 'numbers/again'):
+        aid = start(client, key)
+        while '2 + 2?' != answer(client, aid, right=True)[0]:
+            pass
+    # Check that the same question in two sections is two questions to review.
+    r = client.post('/review', data={'csrf': csrf(client, '/')})
+    rid = int(re.search(r'/a/(\d+)$', r.headers['Location']).group(1))
+    qid = content.question_id('2 + 2?')
+    assert {f'numbers/adding\t{qid}', f'numbers/again\t{qid}'} <= set(
+        db.get(db.connect(cfg.db_path), rid).questions)
