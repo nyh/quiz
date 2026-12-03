@@ -205,17 +205,20 @@ def test_scores_of_latest_quizzes(client):
     # Nothing tried yet: the number of questions.
     assert '3 שאלות' in client.get('/c/numbers').get_data(as_text=True)
     assert 'שאלה אחת' in client.get('/c/world/capitals').get_data(as_text=True)
-    # In the middle of a quiz: the right answers so far, out of all.
+    # Check that in the middle of a quiz the badge counts the questions
+    # answered so far, out of all (and, on hover, how many were right).
     aid = start(client)
-    answer(client, aid, right=True)
+    answer(client, aid, right=False)
     html = client.get('/c/numbers').get_data(as_text=True)
     assert 'class="score partial"' in html and '1/3 · 33%' in html
+    assert 'נענו 1 מתוך 3 שאלות, מהן 0 נכונות' in html
     # The levels above add up their sections, quizzed or not.
     html = client.get('/').get_data(as_text=True)
     assert '1/3 · 33%' in html                  # numbers: one section
     assert '1 סעיף' in html
-    answer(client, aid, right=False)
     answer(client, aid, right=True)
+    answer(client, aid, right=True)
+    # Check that a finished quiz's badge counts the right answers.
     html = client.get('/c/numbers').get_data(as_text=True)
     assert '2/3 · 67%' in html and 'partial' not in html
     # Starting again from scratch: the new quiz counts, from zero.
@@ -258,10 +261,12 @@ def test_total_at_the_top_of_a_level(client):
     # Nothing tried yet: no total.
     assert 'class="total"' not in client.get('/').get_data(as_text=True)
     aid = start(client)
-    answer(client, aid, right=True)
+    answer(client, aid, right=False)
     html = client.get('/').get_data(as_text=True)
-    # The whole course: 1 right out of the 4 questions in it.
+    # Check that the whole course, unfinished, counts the 1 question
+    # answered out of the 4 in it, although it was answered wrong.
     assert 'בכל הקורס:' in html and '1/4 · 25%' in html
+    assert 'מהן 0 נכונות' in html
     html = client.get('/c/numbers').get_data(as_text=True)
     assert 'בפרק כולו:' in html and '1/3 · 33%' in html
 

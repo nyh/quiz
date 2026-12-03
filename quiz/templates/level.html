@@ -1,14 +1,16 @@
 {% extends "base.html" %}
 {% from "_macros.html" import crumbs with context %}
 {% block title %}{{ level.title }}{% endblock %}
-{# Right answers in the latest quizzes, out of all the questions: (right,
-   total, started, finished). #}
+{# The latest quizzes, out of all the questions: (right, answered, total,
+   started, finished). When all are finished, the right answers; until then,
+   how many questions were answered (and how many of them right, on hover). #}
 {% macro score_badge(sc) %}
-{% set right, total, started, finished = sc %}
+{% set right, answered, total, started, finished = sc %}
 {% if total %}
-  {% if started %}
-  <span class="score{% if not finished %} partial{% endif %}"
-        title="{% if finished %}התשובות הנכונות במבחנים האחרונים{% else %}כולל מבחן שעוד לא הסתיים{% endif %}">{{ right }}/{{ total }} · {{ (100 * right / total)|round|int }}%</span>
+  {% if started and finished %}
+  <span class="score" title="התשובות הנכונות במבחנים האחרונים">{{ right }}/{{ total }} · {{ (100 * right / total)|round|int }}%</span>
+  {% elif started %}
+  <span class="score partial" title="נענו {{ answered }} מתוך {{ total }} שאלות, מהן {{ right }} נכונות">{{ answered }}/{{ total }} · {{ (100 * answered / total)|round|int }}%</span>
   {% else %}
   <span class="count">{% if total == 1 %}שאלה אחת{% else %}{{ total }} שאלות{% endif %}</span>
   {% endif %}
@@ -17,7 +19,7 @@
 {% block body %}
 {% if level.path %}{{ crumbs(trail) }}{% endif %}
 <h1>{% if level.path %}<span class="num">{{ course.number(level.key) }}</span> {% endif %}{{ level.title }}</h1>
-{% if total[1] and total[2] %}
+{% if total[2] and total[3] %}
 <p class="total">{% if level.path %}בפרק כולו:{% else %}בכל הקורס:{% endif %} {{ score_badge(total) }}</p>
 {% endif %}
 {% if review_count or review_open %}
@@ -62,7 +64,7 @@
   <li class="leaf level">
     <a href="{{ url_for('level', key=c.key) }}"><span class="num">{{ course.number(c.key) }}</span> {{ c.title }}</a>
     <span class="meta">
-      {% if scores[c.key][1] %}{{ score_badge(scores[c.key]) }}{% endif %}
+      {% if scores[c.key][2] %}{{ score_badge(scores[c.key]) }}{% endif %}
       <span class="count">{{ course.count(c) }} {% if course.count(c) == 1 %}סעיף{% else %}סעיפים{% endif %}</span>
     </span>
   </li>

@@ -258,22 +258,23 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
         latest = db.latest(conn(), student())
 
         def score(sections):
-            """(right, total, started, finished) over the latest quizzes:
-            right answers so far in each, out of all questions, including
-            sections never quizzed."""
-            right = total = 0
+            """(right, answered, total, started, finished) over the latest
+            quizzes: the right answers and all the answers so far in each,
+            out of all questions, including sections never quizzed."""
+            right = answered = total = 0
             started, finished = False, True
             for s in sections:
                 a = latest.get(s.key)
                 if a:
                     right += a.right
+                    answered += a.answered
                     total += a.total
                     started = True
                     finished = finished and a.finished_at is not None
                 else:
                     total += len(s.questions)
                     finished = finished and not s.questions
-            return right, total, started, finished
+            return right, answered, total, started, finished
 
         scores = {ch.key: score(c.sections_in(ch) if isinstance(ch, content.Level) else [ch])
                   for ch in level.children}
