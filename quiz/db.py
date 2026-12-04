@@ -188,6 +188,14 @@ def answered_questions(conn: sqlite3.Connection, student: str,
     return [(r["section"], r["question_id"]) for r in rows]
 
 
+def latest_finished(conn: sqlite3.Connection, student: str) -> dict[str, Attempt]:
+    """The student's latest finished quiz in each section."""
+    rows = conn.execute(
+        _SELECT + " WHERE a.id IN (SELECT MAX(id) FROM attempts WHERE student = ?"
+        " AND finished_at IS NOT NULL GROUP BY section)", (student,)).fetchall()
+    return {r["section"]: _attempt(r) for r in rows}
+
+
 def answers(conn: sqlite3.Connection, attempt_id: int) -> list[Answer]:
     rows = conn.execute(
         "SELECT * FROM answers WHERE attempt_id = ? ORDER BY pos", (attempt_id,))

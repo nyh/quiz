@@ -216,18 +216,23 @@ def test_scores_of_latest_quizzes(client):
     html = client.get('/').get_data(as_text=True)
     assert '1/3 · 33%' in html                  # numbers: one section
     assert '1 סעיף' in html
-    answer(client, aid, right=True)
-    answer(client, aid, right=True)
+    # Check that starting again before finishing keeps counting the
+    # questions answered before.
+    aid = start(client)
+    html = client.get('/c/numbers').get_data(as_text=True)
+    assert 'class="score partial"' in html and '1/3 · 33%' in html
+    for right in (True, False, True):
+        answer(client, aid, right=right)
     # Check that a finished quiz's badge counts the right answers.
     html = client.get('/c/numbers').get_data(as_text=True)
     assert '2/3 · 67%' in html and 'partial' not in html
-    # Check that after starting again from scratch, an unfinished badge
-    # still counts every question ever answered, in any quiz.
+    # Check that a section once finished keeps that result while it is
+    # quizzed again, until the new quiz is finished.
     aid = start(client)
+    answer(client, aid, right=True)
     html = client.get('/c/numbers').get_data(as_text=True)
-    assert 'class="score partial"' in html and '3/3 · 100%' in html
-    assert 'במבחנים האחרונים 0 תשובות נכונות' in html
-    # Check that a question answered again is counted once.
+    assert '2/3 · 67%' in html and 'partial' not in html
+    answer(client, aid, right=True)
     answer(client, aid, right=True)
     assert '3/3 · 100%' in client.get('/c/numbers').get_data(as_text=True)
 
