@@ -206,12 +206,12 @@ def test_scores_of_latest_quizzes(client):
     assert '3 שאלות' in client.get('/c/numbers').get_data(as_text=True)
     assert 'שאלה אחת' in client.get('/c/world/capitals').get_data(as_text=True)
     # Check that in the middle of a quiz the badge counts the questions
-    # answered so far, out of all (and, on hover, how many were right).
+    # answered, out of all (and, on hover, how many answers were right).
     aid = start(client)
     answer(client, aid, right=False)
     html = client.get('/c/numbers').get_data(as_text=True)
     assert 'class="score partial"' in html and '1/3 · 33%' in html
-    assert 'נענו 1 מתוך 3 שאלות, מהן 0 נכונות' in html
+    assert 'נענו (אי-פעם) 1 מתוך 3 שאלות; במבחנים האחרונים 0 תשובות נכונות' in html
     # The levels above add up their sections, quizzed or not.
     html = client.get('/').get_data(as_text=True)
     assert '1/3 · 33%' in html                  # numbers: one section
@@ -221,9 +221,15 @@ def test_scores_of_latest_quizzes(client):
     # Check that a finished quiz's badge counts the right answers.
     html = client.get('/c/numbers').get_data(as_text=True)
     assert '2/3 · 67%' in html and 'partial' not in html
-    # Starting again from scratch: the new quiz counts, from zero.
-    start(client)
-    assert '0/3 · 0%' in client.get('/c/numbers').get_data(as_text=True)
+    # Check that after starting again from scratch, an unfinished badge
+    # still counts every question ever answered, in any quiz.
+    aid = start(client)
+    html = client.get('/c/numbers').get_data(as_text=True)
+    assert 'class="score partial"' in html and '3/3 · 100%' in html
+    assert 'במבחנים האחרונים 0 תשובות נכונות' in html
+    # Check that a question answered again is counted once.
+    answer(client, aid, right=True)
+    assert '3/3 · 100%' in client.get('/c/numbers').get_data(as_text=True)
 
 
 def test_level_total_includes_sections_never_quizzed(client, cfg):
@@ -266,7 +272,7 @@ def test_total_at_the_top_of_a_level(client):
     # Check that the whole course, unfinished, counts the 1 question
     # answered out of the 4 in it, although it was answered wrong.
     assert 'בכל הקורס:' in html and '1/4 · 25%' in html
-    assert 'מהן 0 נכונות' in html
+    assert 'במבחנים האחרונים 0 תשובות נכונות' in html
     html = client.get('/c/numbers').get_data(as_text=True)
     assert 'בפרק כולו:' in html and '1/3 · 33%' in html
 

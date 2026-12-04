@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% from "_macros.html" import crumbs with context %}
 {% block title %}{{ level.title }}{% endblock %}
-{# The latest quizzes, out of all the questions: (right, answered, total,
-   started, finished). When all are finished, the right answers; until then,
-   how many questions were answered (and how many of them right, on hover). #}
+{# Out of all the questions: (right, answered, total, started, finished).
+   When the latest quizzes are all finished, their right answers; until then,
+   how many questions were ever answered, in any quiz (and, on hover, how
+   many answers were right in the latest quizzes). #}
 {% macro score_badge(sc) %}
 {% set right, answered, total, started, finished = sc %}
 {% if total %}
   {% if started and finished %}
   <span class="score" title="התשובות הנכונות במבחנים האחרונים">{{ right }}/{{ total }} · {{ (100 * right / total)|round|int }}%</span>
   {% elif started %}
-  <span class="score partial" title="נענו {{ answered }} מתוך {{ total }} שאלות, מהן {{ right }} נכונות">{{ answered }}/{{ total }} · {{ (100 * answered / total)|round|int }}%</span>
+  <span class="score partial" title="נענו (אי-פעם) {{ answered }} מתוך {{ total }} שאלות; במבחנים האחרונים {% if right == 1 %}תשובה נכונה אחת{% else %}{{ right }} תשובות נכונות{% endif %}">{{ answered }}/{{ total }} · {{ (100 * answered / total)|round|int }}%</span>
   {% else %}
   <span class="count">{% if total == 1 %}שאלה אחת{% else %}{{ total }} שאלות{% endif %}</span>
   {% endif %}

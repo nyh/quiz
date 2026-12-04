@@ -256,25 +256,31 @@ def create_app(cfg: Config, *, require_login: bool = True) -> Flask:
     def level_page(level: content.Level):
         c = course()
         latest = db.latest(conn(), student())
+        # The questions ever answered, in any quiz, by section.
+        ever: dict[str, set[str]] = {}
+        for sec, qid in db.answered_questions(conn(), student(), REVIEW):
+            ever.setdefault(sec, set()).add(qid)
 
         def score(sections):
-            """(right, answered, total, started, finished) over the latest
-            quizzes: the right answers and all the answers so far in each,
-            out of all questions, including sections never quizzed."""
+            """(right, answered, total, started, finished): the right answers
+            in the latest quizzes, and the questions ever answered in any
+            quiz (still in the course), out of all questions, including
+            sections never quizzed."""
             right = answered = total = 0
             started, finished = False, True
             for s in sections:
                 a = latest.get(s.key)
+                done = ever.get(s.key, set())
+                answered += sum(1 for q in s.questions if q.id in done)
                 if a:
                     right += a.right
-                    answered += a.answered
                     total += a.total
                     started = True
                     finished = finished and a.finished_at is not None
                 else:
                     total += len(s.questions)
                     finished = finished and not s.questions
-            return right, answered, total, started, finished
+            return right, min(answered, total), total, started, finished
 
         scores = {ch.key: score(c.sections_in(ch) if isinstance(ch, content.Level) else [ch])
                   for ch in level.children}
